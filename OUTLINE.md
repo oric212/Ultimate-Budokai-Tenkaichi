@@ -81,8 +81,15 @@ So the BT2 content to add is the songs, the story and any BT2-only modes. No sta
 - Its menu movies are an older version of BT3's format. `tools/movie.py` converts all 27 and `tools/menus.py`
   prepares the screens as added files.
 - The course select runs in the port (`engine/src/battle/bt2_menu.c`), with BT2's own rules for opening courses and for which
-  opponents are still hidden. Which picture goes where comes from BT2's menu program. Still to come: the other six screens,
-  the fights, the tower's save and best points.
+  opponents are still hidden. Which picture goes where comes from BT2's menu program.
+- After the course comes BT2's character select (screen 3) with its own list of fighters and forms, then the course's battles
+  in BT2's order, with BT2's opponents and computer levels for each game level. A tag match has two
+  fighters on each side; every other rule gives the player one. A survival course is a single battle against five opponents,
+  and the last rule is one against two. All 84 battles were checked against BT2's rosters.
+- BT2's result screens count points. Until they are done, a won battle pays 1,000 times the game level, given at the end of
+  the run; this amount is ours, not BT2's. A run ends with BT3's result screen.
+- Not known or not done yet: whether BT2 carries health between the battles of a normal course (each starts full here), which stage each
+  battle uses (random here), a course's hidden extra opponent, best points, and the overview and point screens.
 
 ## How the story runs (decided 2026-12-22)
 
@@ -106,6 +113,7 @@ A native story module in the port, written for this project, runs BT2's scene fi
 
 ## BT2's story menu (asked for 2026-12-22)
 
+- What is cleared in the story and the tower is kept in `bt2_progress.bin` in the saves folder; money goes into BT3's save.
 - The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
   tower's; `tools/menus.py` prepares both menus from the user's disc. The world map stays left out.
 

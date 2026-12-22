@@ -12,7 +12,8 @@ import movie
 from disc import Disc
 
 MENUS = (("tower", 1369), ("story", 1363))
-FACES = 27
+FACES = {("tower", 0): 27, ("tower", 3): 2}  # the packed part with the fighters' small pictures
+PORTRAITS, FIGHTERS = 1387, 130  # the large pictures of the character select, one file per fighter
 
 
 def parts(d):
@@ -40,13 +41,17 @@ def main():
     for m, (name, n) in enumerate(MENUS):
         for s, x in enumerate(parts(files[n])):
             ps = [movie.convert(y)[0] if y[:3] == b"FOD" else y for y in parts(bpe.unpack(x))]
-            if (name, s) == ("tower", 0):
-                ps[FACES] = bpe.unpack(ps[FACES])  # the fighters' small pictures
+            if (name, s) in FACES:
+                ps[FACES[name, s]] = bpe.unpack(ps[FACES[name, s]])
             data = pack(ps)
             assert [y[:len(z)] for y, z in zip(parts(data), ps)] == ps
             with open(os.path.join(out, f"{107000 + 100 * m + s}.bin"), "wb") as f:
                 f.write(data)
             print(name, "screen", s, len(ps), "parts", len(data), "bytes")
+    for i in range(FIGHTERS):
+        with open(os.path.join(out, f"{107200 + i}.bin"), "wb") as f:
+            f.write(bpe.unpack(files[PORTRAITS + i]))
+    print("portraits", FIGHTERS)
 
 
 if __name__ == "__main__":
