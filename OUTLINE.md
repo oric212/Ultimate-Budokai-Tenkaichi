@@ -153,6 +153,9 @@ A native story module in the port, written for this project, runs BT2's scene fi
   A sound recording of the running BT2 (episode 21, part 4) agrees: only the song plays until the first character speaks.
 - Subtitles are laid out again from BT2's text: words it broke at a line's end are joined ("Z-fighters", "battlefield"), and the
   lines of one subtitle are kept about the same length. BT2's own spelling mistakes are left as they are.
+- The mouths follow the voices (asked for 2026-12-23): BT2 has no list of when a mouth is open, BT3 has one per voice.
+  The game works it out from the loudness stored in each voice file when the line starts; measured against BT3's own
+  lists the same rule agrees 93% of the time. BT2's events do not say who speaks, so `bt2_story.c` has a table of it.
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port
