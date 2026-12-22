@@ -1,0 +1,10 @@
+# The BT3 port's checkout (its own repository), game data and builds
+/engine/
+/rom/
+/gamedata/
+/converted/
+/build/
+/logs/
+*.iso
+*.AFS
+__pycache__/
