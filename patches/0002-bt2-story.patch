@@ -705,10 +705,23 @@ index 802e343..3351c66 100644
          BtlChars_CheckStart();
          Pad_Update();
 diff --git a/src/battle/battle_load.c b/src/battle/battle_load.c
-index 47ca545..6f1e941 100644
+index 47ca545..ceac8d2 100644
 --- a/src/battle/battle_load.c
 +++ b/src/battle/battle_load.c
-@@ -619,6 +619,12 @@ s32 BtlLoad_StepInitial(BtlJob *job) {
+@@ -19,7 +19,11 @@
+    the training mode's guide voice lines, and with n stages added the first n of them were replaced by stage
+    files. Found 2026-10-08 while listing the file ids for added characters.) */
+ #define PORT_ADDED_STAGE_FILE(stage) (0xD48 + 70000 + ((stage) - 0x24))
+-#define BTL_STAGE_MODEL(stage) ((stage) >= 0x24 ? PORT_ADDED_STAGE_FILE(stage) : (stage) + BTL_FILE_STAGE)
++/* BT2's eight event stages, made by tools/stage.py (bt2_story.c); their numbers are behind those of added stages. */
++#define BT2_EVENT_STAGE 0x40
++#define BT2_EVENT_STAGE_FILE(stage) (0xD48 + 100000 + 2488 + ((stage) - BT2_EVENT_STAGE))
++#define BTL_STAGE_MODEL(stage) ((stage) >= BT2_EVENT_STAGE ? BT2_EVENT_STAGE_FILE(stage) : \
++                                (stage) >= 0x24 ? PORT_ADDED_STAGE_FILE(stage) : (stage) + BTL_FILE_STAGE)
+ #define BTL_STAGE_BANK(stage) (((stage) >= 0x24 ? 0 : (stage)) + BTL_FILE_SND_STAGE)
+ #else
+ #define BTL_STAGE_MODEL(stage) ((stage) + BTL_FILE_STAGE)
+@@ -619,6 +623,12 @@ s32 BtlLoad_StepInitial(BtlJob *job) {
          ev = Battle_GetEventWork();
          ev->script = Gsc_LoadFile(res->script);
          Gsc_RunAction(ev->script, 1000);
@@ -770,10 +783,10 @@ index 3602cb9..0f44f7b 100644
  }
 diff --git a/src/battle/bt2_cast.c b/src/battle/bt2_cast.c
 new file mode 100644
-index 0000000..176b91d
+index 0000000..d82df16
 --- /dev/null
 +++ b/src/battle/bt2_cast.c
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,96 @@
 +/*
 + * The characters of a BT2 scene who do not fight in it (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -849,6 +862,20 @@ index 0000000..176b91d
 +    ap->frame = ap->prevFrame = 0.0f;
 +    ap->manual = 0;
 +    ap->mode = loop ? BOBJ_PLAY_LOOP : BOBJ_PLAY_ONCE;
++}
++
++/* What the animation says by now: 1 = the character is there, 0 = not, -1 = nothing yet. */
++s32 Bt2Cast_Present(s32 id) {
++    BobjObj *obj = BtlObj_Get(id);
++    BobjAnim *anim;
++    s32 i, present = -1;
++    if (obj == NULL || (anim = obj->anim.layer[0].data) == NULL) { return -1; }
++    for (i = 0; i < anim->eventCount; i++) {
++        if ((f32)anim->event[i].frame > obj->anim.frame) { continue; }
++        if (anim->event[i].attrLo & 0x2000000) { present = 0; }
++        if (anim->event[i].attrLo & 0x4000000) { present = 1; }
++    }
++    return present;
 +}
 +
 +s32 Bt2Cast_IsPlaying(s32 id) {
@@ -2058,10 +2085,10 @@ index 0000000..f008dfb
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..7ca22a5
+index 0000000..69d668d
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,946 @@
+@@ -0,0 +1,995 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2179,6 +2206,8 @@ index 0000000..7ca22a5
 +    s32 hidden[CAST_MAX];    /* the scene has hidden this one: placing does not bring it back */
 +    s32 begun;               /* everybody has been put on their spot */
 +    s32 event;               /* the scene is a narrated event */
++    u32 *camera;             /* its camera moves: a count, offsets, the moves */
++    s32 cues[3];             /* how many cries, fades to white and fades from white of the shot are done */
 +    f32 (*spots)[4];         /* BT2's spots of this stage: x, z, then the point looked at */
 +} sStory;
 +
@@ -2206,8 +2235,10 @@ index 0000000..7ca22a5
 +}
 +
 +/* BT2's map file -> stage number, the same in both games (from the fights that use each map). */
++#define EVENT_MAP 2488 /* .. 2497: made for the events, see tools/stage.py */
 +static s32 map_stage(s32 map) {
 +    static const s8 kStage[] = {9, 9, 9, 9, 9, 12, -1, -1, 0, 1, 10, 11, 14, 4, 6, 5, 8, 7, 14}; /* 2467..2485 */
++    if (map >= EVENT_MAP && map < EVENT_MAP + 10) { return 0x40 + map - EVENT_MAP; } /* battle_load.c, BT2_EVENT_STAGE */
 +    if (map >= 2498 && map <= 2507) { return 2; }
 +    if (map >= 2467 && map <= 2485 && kStage[map - 2467] >= 0) { return kStage[map - 2467]; }
 +    return sPart.stage;
@@ -2240,7 +2271,6 @@ index 0000000..7ca22a5
 +static s32 Cmd_LoadChara(s32 phase, void *w) {
 +    s32 who, model;
 +    if (BEGIN(phase)) {
-+        if (sStory.event) { return 1; } /* they are made for BT2's own event stages */
 +        who = Gsc_GetInt();
 +        model = Gsc_GetInt();
 +        if (who == 0) { sStory.player = model; }
@@ -2266,7 +2296,6 @@ index 0000000..7ca22a5
 +static s32 Cmd_Setup(s32 phase, void *w) {
 +    s32 who, slot;
 +    if (BEGIN(phase)) {
-+        if (sStory.event) { return 1; }
 +        who = Gsc_GetInt();
 +        slot = Gsc_GetInt();
 +        if (who >= 0 && who < CAST_MAX && slot >= 0 && slot < SLOT_MAX) { sStory.slot[who] = slot; }
@@ -2298,7 +2327,7 @@ index 0000000..7ca22a5
 +
 +/* Characters BT2 has no fighter of (King Kai and others): their models come from its disc, see tools/cast.py. */
 +static s32 is_scene_only(s32 file) {
-+    return (file >= 15490 && file <= 15510 && file % 2 == 0) || file == 15837;
++    return (file >= 15416 && file <= 15510 && file % 2 == 0) || file == 15837; /* the events' own, then the others */
 +}
 +static void set_member(s32 side, s32 slot, s32 file, s32 cpuLevel) {
 +    BtlScriptCmdItems items;
@@ -2467,6 +2496,11 @@ index 0000000..7ca22a5
 +    Vec4 pos, rot;
 +    f32 *spot;
 +    s32 i;
++    if (sStory.event) { /* its animations say where on the stage everybody is; a model at rest looks the other way */
++        Vec4 zero = {0.0f, 0.0f, 0.0f, 1.0f}, turned = {0.0f, 3.14159265f, 0.0f, 0.0f};
++        for (i = 0; i < CAST_MAX; i++) { if (sStory.obj[i] >= 0) { Bt2Cast_Place(sStory.obj[i], &zero, &turned); } }
++        return;
++    }
 +    for (i = 0; i < CAST_MAX; i++) {
 +        if (sStory.model[i] < 0 || sStory.placed[i] || sStory.spots == NULL || sStory.spot[i] < 0 || sStory.spot[i] >= SPOTS) { continue; }
 +        spot = sStory.spots[sStory.spot[i]];
@@ -2508,7 +2542,6 @@ index 0000000..7ca22a5
 +static s32 Cmd_Move(s32 phase, void *w) {
 +    s32 *work = w, who, type, loop;
 +    if (BEGIN(phase)) {
-+        if (sStory.event) { return 1; }
 +        who = Gsc_GetInt();
 +        type = Gsc_GetInt();
 +        loop = Gsc_FindOption('l') != 0;
@@ -2637,14 +2670,18 @@ index 0000000..7ca22a5
 +    return BtlScriptCmd_FadeIn(phase, w);
 +}
 +
-+static s32 sReadFrames; /* the least time the line on screen stays: a second and a half and 15 letters a second */
++static s32 sReadFrames; /* the least time the line on screen stays; without a voice a second and a half and 15 letters a second */
 +
++#define AFTER_VOICE 150
 +static s32 Cmd_Say(s32 phase, void *w) {
 +    s32 *work = w, voice;
 +    if (phase == GSC_PHASE_BEGIN) {
 +        work[0] = sStory.line++;
 +        if (work[0] == 0) { Port_PreloadLog(); }
-+        work[1] = 450; /* a second and a half after the voice (300 units a second), then on by itself: BT2 waits for a button */
++        /* On by itself (BT2 waits for a button): half a second after the voice, 300 units a second; a line without one
++           stays for as long as it takes to read. */
++        voice = work[0] < sStory.count ? sStory.lines[work[0]].voice : -1;
++        work[1] = voice >= 0 ? AFTER_VOICE : 450;
 +        work[2] = 0;
 +        wrap_text((u16 *)BtlScript_GetText(work[0])); /* (the file is still loading when the scene is set up) */
 +        BtlScript_SetText(0, work[0]);
@@ -2652,9 +2689,8 @@ index 0000000..7ca22a5
 +            u16 *t = (u16 *)BtlScript_GetText(work[0]);
 +            s32 len = 0;
 +            while (t[len] != 0) { len++; }
-+            sReadFrames = 45 + len * 2;
++            sReadFrames = voice >= 0 ? 20 + len : 45 + len * 2;
 +        }
-+        voice = work[0] < sStory.count ? sStory.lines[work[0]].voice : -1;
 +        if (voice >= 0) {
 +            Voice_PlayDefault(0, BT2_FILE(voice) + (Port_Bt2English(BtlScript_GetVoiceFile(0) - BtlScript_GetStory() * 300 >= 0x47E0) ? BT2_VOICE_EN : 0));
 +        }
@@ -2667,8 +2703,8 @@ index 0000000..7ca22a5
 +        if (Port_Bt2Fast() && work[2] > 40 && !gBtlScript.cam.active) { Voice_Stop(0); return 1; }
 +        move_mouth(work[0], !Voice_IsStopped(0));
 +        if (Voice_IsStopped(0)) { work[1] -= 10; }
-+        if (gBtlScript.cam.active) { /* many shots start at the feet and end on the face: let them, and look at it for a second */
-+            if (work[1] < 300) { work[1] = 300; }
++        if (gBtlScript.cam.active) { /* many shots start at the feet and end on the face: let them, and look at it for a moment */
++            if (work[1] < AFTER_VOICE) { work[1] = AFTER_VOICE; }
 +            return 0;
 +        }
 +        return work[1] <= 0 && work[2] >= sReadFrames;
@@ -2683,29 +2719,66 @@ index 0000000..7ca22a5
 +
 +/* A shot of a narrated event. -m: a line begins at that frame. BT2's event stages, camera flights and effects are
 +   not read yet: the view goes slowly round over the part's own stage instead. */
-+#define SHOT_TURN 0.0006f
++extern void DemoCam_ClearFixed(void);
++extern void *gDemoCam;
++extern s32 Bt2Cast_Present(s32 id);
++extern void Fade_Start(s32 slot, s32 in, f32 seconds); /* slot 1 is white */
++extern void Fade_Reset(s32 slot);
++extern void DemoCam_SetAnim(void *anim);
++extern void DemoCam_SetTime(f32 time);
++extern void DemoCam_Start(void);
++extern void DemoCam_Reset(void);
++extern f32 DemoCam_GetLength(void);
++extern void *File_LoadSync(s32 id, void *buf, s32 arg);
++static s32 Cmd_LoadCamera(s32 phase, void *w) { /* an event's camera moves, one for each shot */
++    if (BEGIN(phase) && sStory.camera == NULL) { sStory.camera = File_LoadSync(BT2_FILE(Gsc_GetInt()), NULL, 0); }
++    return 1;
++}
++/* The next one of a shot's cues when its frame has come: the option's values can be read then. */
++static s32 cue(s32 which, s32 option, s32 early) {
++    if (!Gsc_FindOptionN(option, sStory.cues[which]) || Gsc_GetCurrentTime() < (Gsc_GetInt() - early) * 10) { return 0; }
++    sStory.cues[which]++;
++    return 1;
++}
++static void show_present(void) {
++    s32 i, present;
++    for (i = 0; i < CAST_MAX; i++) {
++        present = sStory.obj[i] >= 0 ? Bt2Cast_Present(sStory.obj[i]) : -1;
++        if (present >= 0) { Bt2Cast_Show(sStory.obj[i], present); }
++    }
++}
 +static s32 Cmd_Shot(s32 phase, void *w) {
 +    s32 *work = w; /* 0..2: the line being said, as Cmd_Say has it; 3: lines begun; 4: one is being said */
++    f32 time;
++    s32 shot;
 +    if (phase == GSC_PHASE_BEGIN) {
 +        work[3] = work[4] = 0;
-+        if (!sView.fixed) {
-+            sView.pos.x = 0.0f; sView.pos.y = -28.0f; sView.pos.z = 0.0f; sView.pos.w = 1.0f;
-+            to_stage(&sView.pos);
-+            sView.rot.x = DEG2RAD(4.0f); sView.rot.y = sView.rot.z = 0.0f; sView.rot.w = 1.0f;
-+            sView.fixed = 1;
++        shot = Gsc_GetInt();
++        sStory.cues[0] = sStory.cues[1] = sStory.cues[2] = 0;
++        show_present();
++        if (sStory.camera != NULL && shot >= 0 && shot < (s32)sStory.camera[0]
++            && sStory.camera[shot + 2] > sStory.camera[shot + 1]) {
++            DemoCam_ClearFixed();
++            DemoCam_SetAnim((u8 *)sStory.camera + sStory.camera[shot + 1]);
++            DemoCam_SetTime(0.0f);
++            DemoCam_Start(); /* its time is the script's, set below */
 +        }
-+        aim_camera();
 +        return 0;
 +    }
 +    if (phase == GSC_PHASE_UPDATE) {
-+        sView.rot.y += SHOT_TURN;
-+        aim_camera();
++        time = (f32)Gsc_GetCurrentTime() * 0.2f; /* 60 a second */
++        shot = time >= DemoCam_GetLength();
++        DemoCam_SetTime(shot ? DemoCam_GetLength() : time);
++        show_present();
++        while (cue(0, 'v', 10)) { Voice_PlayDefault(1, BT2_FILE(Gsc_GetInt())); }
++        if (cue(1, 'F', 0)) { Fade_Start(1, 0, Gsc_GetFloat()); }
++        if (cue(2, 'f', 0)) { Fade_Start(1, 1, Gsc_GetFloat()); }
 +        if (work[4]) {
 +            if (!Cmd_Say(phase, w)) { return 0; }
 +            Cmd_Say(GSC_PHASE_END, w);
 +            work[4] = 0;
 +        }
-+        if (!Gsc_FindOptionN('m', work[3])) { return 1; }
++        if (!Gsc_FindOptionN('m', work[3])) { return shot || Port_Bt2Fast(); }
 +        if (Port_Bt2Fast() || Gsc_GetCurrentTime() >= Gsc_GetInt() * 10) { /* (30 frames, 300 units a second) */
 +            work[3]++;
 +            work[4] = 1;
@@ -2727,7 +2800,7 @@ index 0000000..7ca22a5
 +
 +/* Before a battle is loaded: BT2's commands instead of this game's when the battle's script is a BT2 scene. */
 +s32 Bt2Story_Begin(s32 script) {
-+    static const s16 kNop[] = {1003, 1005, 1006, 1007, 1009, 4003, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
++    static const s16 kNop[] = {1003, 1005, 1006, 1007, 1009, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
 +                               10001, 10009, 10010, 11001, 12001, 12005, 4007, 13001, 13007, 16002};
 +    s32 i;
 +    sStory.active = script >= 0 && Bt2Story_IsScript(script + 0x1FF);
@@ -2755,6 +2828,7 @@ index 0000000..7ca22a5
 +    add(1010, Cmd_Fight);
 +    add(4001, Cmd_LoadChara);
 +    add(4002, Cmd_Map);
++    add(4003, Cmd_LoadCamera);
 +    add(4004, Cmd_LoadText);
 +    add(8002, Cmd_Setup);
 +    add(8003, Cmd_Show);
@@ -2850,6 +2924,8 @@ index 0000000..7ca22a5
 +    Port_PreloadNote(0);
 +    if (sStory.active && sStory.spots != NULL) { Heap_Free(sStory.spots); }
 +    sStory.spots = NULL;
++    if (sStory.active && sStory.camera != NULL) { if (gDemoCam != NULL) { DemoCam_Reset(); } Heap_Free(sStory.camera); Fade_Reset(1); } /* (when a battle ends, its camera is gone first) */
++    sStory.camera = NULL;
 +    for (i = 0; i < SLOT_MAX; i++) {
 +        if (sStory.active && sStory.slotMoves[i] != NULL) { Heap_Free(sStory.slotMoves[i]); }
 +        sStory.slotMoves[i] = NULL;

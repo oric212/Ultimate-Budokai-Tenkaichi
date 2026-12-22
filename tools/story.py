@@ -2,7 +2,7 @@
 usage: python tools/story.py <bt2.iso> <gamedata folder> [first scene file] [how many]   (default: every story scene)"""
 import pathlib, struct, sys
 from disc import Disc
-import cast, scripts
+import cast, scripts, stage
 
 VOICE_EN = 5110  # the English voice of a line = the Japanese one's file number + this
 SCENE_ONLY = 15490, 15492, 15502, 15504, 15506, 15508, 15510, 15837  # characters who only appear in scenes
@@ -43,7 +43,7 @@ def main():
     out = pathlib.Path(sys.argv[2]) / "mods/pzs3us2"
     first = int(sys.argv[3]) if len(sys.argv) > 3 else FIRST
     count = int(sys.argv[4]) if len(sys.argv) > 4 else COUNT
-    files, teams, stages, models = set(), {}, set(), set()
+    files, teams, stages, models, places = set(), {}, set(), set(), set()
     events = range(EVENTS, EVENTS + 10) if len(sys.argv) < 4 else ()
     for n in (*range(first, first + count), *events):
         data = archive[n]
@@ -55,13 +55,15 @@ def main():
         files.add(n)
         for code in scripts.load(data)[0].values():
             for kind, command, ops, options in code:
-                if kind == "cmd" and command == 4002 and n < EVENTS:
-                    stages.add(ops[0])
-                if kind == "cmd" and command == 4004:
+                if kind == "cmd" and command == 4002:
+                    (stages if n < EVENTS else places).add(ops[0])
+                if kind == "cmd" and command in (4003, 4004):  # an event's camera moves; the text
                     files.add(ops[0])
-                if kind == "cmd" and command == 4001 and n < EVENTS:
+                if kind == "cmd" and command == 4001:
                     files.add(ops[2])  # the fighter's scene animations
-                    models.update({ops[1]} & set(SCENE_ONLY))
+                    models.update({ops[1]} if n >= EVENTS else {ops[1]} & set(SCENE_ONLY))
+                if kind == "cmd" and command == 12002:  # an event's shot: its cries
+                    files.update(options.get("v", [])[1::2])
                 if kind == "cmd" and command == 13002:
                     lines = options.get("d", [])
                     files.update(v + k for v in lines[5::8] if v >= 0 for k in (0, VOICE_EN))
@@ -73,6 +75,10 @@ def main():
     fighter = (out.parent.parent / "pzs3us1/01424.bin").read_bytes()
     for n in models:
         (out / f"{100000 + n}.bin").write_bytes(cast.convert(file(n), fighter))
+    for n in places:
+        old = file(n)
+        like = (out.parent.parent / f"pzs3us1/{368 + stage.number(old):05d}.bin").read_bytes()
+        (out / f"{100000 + n}.bin").write_bytes(stage.convert(old, like))
     for n in stages:
         (out / f"{100000 + n}.bin").write_bytes(spots(file(n)))
     print(f"{len(stages)} stages, {len(models)} scene-only characters, {len(teams)} team lists, {len(files)} files, {size / 1e6:.1f} MB -> {out}")

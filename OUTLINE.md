@@ -125,8 +125,9 @@ A native story module in the port, written for this project, runs BT2's scene fi
   and the Time Chamber's open ground is 520 units further forward. Scenes there move along, characters and camera both.
   Where one of BT3's hills is higher than BT2's, whoever stands there and the camera looking at them are raised onto it.
   Characters standing in a dip that BT3 fills in are lifted out too, and the camera aims again when a hidden one appears.
-- Many BT2 shots start at a character's feet and end on the face. A line stays until the camera has stopped, plus a second;
-  the button still skips it.
+- Many BT2 shots start at a character's feet and end on the face. A line stays until the camera has stopped, plus half a
+  second. Voiced lines move on half a second after the voice, silent ones after the time it takes to read them; no button is
+  needed, but it still skips. BT3's own story needs none either: all 1256 of its spoken lines wait only for the voice.
 - Loading: the jobs behind a loading screen run back to back, and the screen only shows after 0.4 seconds. Online play and
   recorded input keep the original pace. The files a BT2 chapter uses are noted in `gamedata/preload` when it is first played;
   after that a thread of its own reads them into memory while the cursor is on the chapter.
@@ -143,8 +144,10 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - The voices of BT2's scenes and story menu follow the game's own voice option (English by default);
   "BT2 story voices" in the settings window's audio page can pick English or Japanese for them alone.
 - Eight chapters have a voiced story event (files 654 to 662, named by command 1003 of the chapter's map script), before or after
-  the after-fight scene. Its lines play with BT2's voices, text and timing, but over an empty view of the chapter's stage: BT2's
-  event stages (an older model format, `3map`), camera flights and effects are not read yet, so its characters are left out.
+  the after-fight scene. It plays on BT2's own event stage (converted from the disc by `tools/stage.py`; fog and light settings come
+  from BT3's stage of the same place), with BT2's characters, animations, camera moves, white fades and cries. Still missing:
+  auras, beams and other effects, the shots' own sound effects and set faces. Not compared with the running BT2 yet, since
+  these events only follow a won fight there.
 - Narrator lines without a voice are silent in BT2 too: wherever such a line has its own place among the voice files, the file
   there is an empty stub in both languages (559 of 613; the other 54 have no voice number to look up).
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
