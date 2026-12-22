@@ -124,7 +124,12 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - BT3's version of three stages is placed differently: the Cell Games arena is 15 units higher, the tournament ring 12,
   and the Time Chamber's open ground is 520 units further forward. Scenes there move along, characters and camera both.
   Where one of BT3's hills is higher than BT2's, whoever stands there and the camera looking at them are raised onto it.
-  Known: two shots of chapter 595 and the last one of 142 look into BT3 scenery that BT2's Namek does not have there.
+  Characters standing in a dip that BT3 fills in are lifted out too, and the camera aims again when a hidden one appears.
+- Many BT2 shots start at a character's feet and end on the face. A line stays until the camera has stopped, plus a second;
+  the button still skips it.
+- Loading: the jobs behind a loading screen run back to back, and the screen only shows after 0.4 seconds. Online play and
+  recorded input keep the original pace. The files a BT2 chapter uses are noted in `gamedata/preload` when it is first played;
+  after that a thread of its own reads them into memory while the cursor is on the chapter.
 - With smooth motion on, no in-between picture is made across a camera cut.
 - Characters do not turn see-through near the camera in a scene, as fighters do in a fight.
 - Scenes, fights and the tower play the songs BT2 names for them; most parts use two or three.

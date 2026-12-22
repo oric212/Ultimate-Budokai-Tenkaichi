@@ -295,6 +295,205 @@ index a2b697e..0b884c1 100644
      } else {
          Demo_SetupBattle();
          printf("bt3: attract-demo battle\n");
+diff --git a/port/src/plat_fcache.c b/port/src/plat_fcache.c
+index 88cd1f6..878caf0 100644
+--- a/port/src/plat_fcache.c
++++ b/port/src/plat_fcache.c
+@@ -11,7 +11,17 @@
+  */
+ #include <stdint.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
++#include <pthread.h>
++#include <time.h>
++#ifdef _WIN32
++#include <direct.h>
++#define make_dir(p) _mkdir(p)
++#else
++#include <sys/stat.h>
++#define make_dir(p) mkdir(p, 0755)
++#endif
+ extern void Port_StateTouch(void *p, unsigned long n); /* gs/state.c */
+ 
+ extern const char *Port_FileRoot(void); /* plat_file.c: BT3_DATA or "gamedata" */
+@@ -97,6 +107,146 @@ static int slot_of(const char *rel) {
+     return old;
+ }
+ 
++/*
++ * Files read ahead for a chapter of BT2's story. Which files a chapter reads is noted in <root>/preload/<key>.txt when
++ * it is first played; the next time a thread of its own reads them into memory as soon as the chapter is chosen in the
++ * menu, and Port_FileReadAt takes them from there. A file not there yet is read as always, so this changes when data
++ * is read and never what is read. Only this thread and the lock touch the table.
++ */
++enum { AHEAD = 96, AHEAD_FILE_MAX = 12 << 20, AHEAD_TOTAL = 192 << 20 };
++static struct { char rel[128]; unsigned char *data; long size; int key; } sAhead[AHEAD];
++static long sAheadTotal;
++static volatile int sWant, sGen, sRunning; /* the key wanted (its after-fight scene is key + 1); all under sLock */
++static int sNoteKey, sNoted;
++static char sNote[AHEAD][128];
++static unsigned long sReads, sHits, sReadUs;
++
++static void lock(void) { while (__sync_lock_test_and_set(&sLock, 1)) { } }
++static void unlock(void) { __sync_lock_release(&sLock); }
++static unsigned long now_us(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (unsigned long)(t.tv_sec * 1000000ull + t.tv_nsec / 1000);
++}
++static void list_path(char *out, size_t n, int key) { snprintf(out, n, "%s/preload/%d.txt", Port_FileRoot(), key); }
++
++/* Reads one file into the table. */
++static void ahead_file(const char *rel, int key, int gen) {
++    char path[512];
++    unsigned char *data = NULL;
++    long size;
++    FILE *fp;
++    int i, slot = -1;
++    lock();
++    for (i = 0; i < AHEAD; i++) {
++        if (sAhead[i].data != NULL && strcmp(sAhead[i].rel, rel) == 0) { sAhead[i].key = key; unlock(); return; }
++    }
++    unlock();
++    fp = Port_FileOpenHost(rel, path, sizeof(path));
++    if (fp == NULL) { return; }
++    fseek(fp, 0, SEEK_END);
++    size = ftell(fp);
++    fseek(fp, 0, SEEK_SET);
++    if (size > 0 && size <= AHEAD_FILE_MAX) { data = malloc((size_t)size); }
++    if (data != NULL && fread(data, 1, (size_t)size, fp) != (size_t)size) { free(data); data = NULL; }
++    fclose(fp);
++    if (data == NULL) { return; }
++    lock();
++    for (i = 0; i < AHEAD && slot < 0; i++) { if (sAhead[i].data == NULL) { slot = i; } }
++    if (slot >= 0 && gen == sGen && sAheadTotal + size <= AHEAD_TOTAL) {
++        snprintf(sAhead[slot].rel, sizeof(sAhead[slot].rel), "%s", rel);
++        sAhead[slot].size = size;
++        sAhead[slot].key = key;
++        sAhead[slot].data = data;
++        sAheadTotal += size;
++        data = NULL;
++    }
++    unlock();
++    free(data);
++}
++
++static void *ahead_thread(void *arg) {
++    char path[512], rel[128];
++    int gen, want, k, i;
++    FILE *fp;
++    (void)arg;
++    for (;;) {
++        lock();
++        gen = sGen; want = sWant;
++        for (i = 0; i < AHEAD; i++) { /* what neither the chapter nor its end uses goes */
++            if (sAhead[i].data != NULL && sAhead[i].key != want && sAhead[i].key != want + 1) {
++                sAheadTotal -= sAhead[i].size;
++                free(sAhead[i].data);
++                sAhead[i].data = NULL;
++            }
++        }
++        unlock();
++        for (k = 0; k < 2 && gen == sGen; k++) {
++            list_path(path, sizeof(path), want + k);
++            fp = fopen(path, "r");
++            while (fp != NULL && gen == sGen && fgets(rel, sizeof(rel), fp) != NULL) {
++                rel[strcspn(rel, "\r\n")] = 0;
++                if (rel[0] != 0) { ahead_file(rel, want + k, gen); }
++            }
++            if (fp != NULL) { fclose(fp); }
++        }
++        lock();
++        if (gen == sGen) { sRunning = 0; unlock(); return NULL; }
++        unlock();
++    }
++}
++
++/* The chapter `key` is chosen (the menu's cursor is on it, or it begins). */
++void Port_Preload(int key) {
++    pthread_attr_t attr;
++    pthread_t th;
++    int start;
++    lock();
++    if (sWant == key || sWant + 1 == key) { unlock(); return; }
++    sWant = key; sGen++;
++    start = !sRunning; sRunning = 1;
++    unlock();
++    if (!start) { return; }
++    pthread_attr_init(&attr);
++    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
++    if (pthread_create(&th, &attr, ahead_thread, NULL) != 0) { lock(); sRunning = 0; unlock(); }
++    pthread_attr_destroy(&attr);
++}
++
++/* From now on the files read belong to `key` (0: to none): they are noted for the next time. */
++void Port_PreloadNote(int key) {
++    char path[512];
++    FILE *fp;
++    lock();
++    sNoteKey = key; sNoted = 0;
++    sReads = sHits = sReadUs = 0;
++    if (key == 0) { unlock(); return; }
++    list_path(path, sizeof(path), key);
++    fp = fopen(path, "r");
++    while (fp != NULL && sNoted < AHEAD && fgets(sNote[sNoted], sizeof(sNote[0]), fp) != NULL) {
++        sNote[sNoted][strcspn(sNote[sNoted], "\r\n")] = 0;
++        sNoted++;
++    }
++    if (fp != NULL) { fclose(fp); }
++    unlock();
++}
++static void note(const char *rel) { /* (locked) */
++    char path[512];
++    FILE *fp;
++    int i;
++    for (i = 0; i < sNoted; i++) { if (strcmp(sNote[i], rel) == 0) { return; } }
++    if (sNoted >= AHEAD) { return; }
++    snprintf(sNote[sNoted++], sizeof(sNote[0]), "%s", rel);
++    snprintf(path, sizeof(path), "%s/preload", Port_FileRoot());
++    make_dir(path);
++    list_path(path, sizeof(path), sNoteKey);
++    fp = fopen(path, "a");
++    if (fp != NULL) { fprintf(fp, "%s\n", rel); fclose(fp); }
++}
++void Port_PreloadLog(void) {
++    if (getenv("BT2_STORY_LOG") != NULL) { fprintf(stderr, "bt2 story: reads %lu, from memory %lu, ms %lu\n", sReads, sHits, sReadUs / 1000); }
++}
++
+ /* The file's size in bytes, or -1 if there is no such file. */
+ long Port_FileSize(const char *rel) {
+     long size;
+@@ -112,14 +262,29 @@ long Port_FileSize(const char *rel) {
+ /* Reads `bytes` bytes at `offset`; returns how many there were. */
+ size_t Port_FileReadAt(const char *rel, long offset, void *buf, size_t bytes) {
+     size_t got = 0;
++    unsigned long begin;
+     int i;
+     while (__sync_lock_test_and_set(&sLock, 1)) {
+     }
++    begin = now_us();
++    if (sNoteKey != 0) { note(rel); sReads++; }
++    for (i = 0; i < AHEAD; i++) {
++        if (sAhead[i].data != NULL && strcmp(sAhead[i].rel, rel) == 0) {
++            got = offset >= sAhead[i].size ? 0 : (size_t)(sAhead[i].size - offset) < bytes ? (size_t)(sAhead[i].size - offset) : bytes;
++            Port_StateTouch(buf, bytes);
++            memcpy(buf, sAhead[i].data + offset, got);
++            sHits++;
++            sReadUs += now_us() - begin;
++            __sync_lock_release(&sLock);
++            return got;
++        }
++    }
+     i = slot_of(rel);
+     if (i >= 0 && fseek(sSlot[i].fp, offset, SEEK_SET) == 0) {
+         Port_StateTouch(buf, bytes); /* (gs/state.c: file data straight into watched memory) */
+         got = fread(buf, 1, bytes, sSlot[i].fp);
+     }
++    sReadUs += now_us() - begin;
+     __sync_lock_release(&sLock);
+     return got;
+ }
 diff --git a/port/src/plat_mem.c b/port/src/plat_mem.c
 index 17fd2c7..5045bb3 100644
 --- a/port/src/plat_mem.c
@@ -430,10 +629,26 @@ index 0000000..2f84a66
 +    rename(part, progress_path());
 +}
 diff --git a/port/src/plat_stub.c b/port/src/plat_stub.c
-index c69844b..ac5cc15 100644
+index c69844b..a065582 100644
 --- a/port/src/plat_stub.c
 +++ b/port/src/plat_stub.c
-@@ -407,6 +407,8 @@ void Port_PadPlaySeek(long pos) { if (sPadPlay != NULL) { fseek(sPadPlay, pos >=
+@@ -74,6 +74,15 @@ static unsigned long long now_ns(void) {
+     return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+ }
+ 
++/* The loading screens (sys/loading.c): fast unless frames have to be the same on two machines or in a recording. */
++extern int Port_NetSession(void);
++int Port_LoadFast(void) {
++    if (getenv("BT3_FAST_LOAD") != NULL) { return !Port_NetSession(); } /* (testing, with recorded input) */
++    return !Port_NetSession() && getenv("BT3_PAD_PLAY") == NULL && getenv("BT3_PAD_REC") == NULL && getenv("BT3_SLOW_LOAD") == NULL;
++}
++int Port_LoadMs(void) { return (int)(now_ns() / 1000000ull & 0x3FFFFFFF); }
++void Port_LoadLog(int ms, int shown) { if (getenv("BT2_STORY_LOG") != NULL) { fprintf(stderr, "bt2 story: loaded in %d ms\n", ms); } (void)shown; }
++
+ /* (real time, not game state: PORT_HOST) */
+ PORT_HOST static unsigned long long sPacePrev = 0, sPaceMin = ~0ull, sPaceMax = 0;
+ PORT_HOST static unsigned sPaceCount = 0, sPaceOff = 0, sPaceLate = 0, sPaceReset = 0;
+@@ -407,6 +416,8 @@ void Port_PadPlaySeek(long pos) { if (sPadPlay != NULL) { fseek(sPadPlay, pos >=
  /* The pads as the game last read them (for BT3_PAD_TABLE, below). */
  static unsigned char sPadLast[2][18] = {{0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}, {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}};
  static int pad_read(int socket, unsigned char *data);
@@ -613,10 +828,10 @@ index 0000000..176b91d
 +#endif
 diff --git a/src/battle/bt2_menu.c b/src/battle/bt2_menu.c
 new file mode 100644
-index 0000000..2deda75
+index 0000000..c8dd61e
 --- /dev/null
 +++ b/src/battle/bt2_menu.c
-@@ -0,0 +1,1190 @@
+@@ -0,0 +1,1192 @@
 +#include "common.h"
 +#include "menu/menu_n.h"
 +#include "sys/pad.h"
@@ -930,6 +1145,7 @@ index 0000000..2deda75
 +#define ROWS 5
 +#define BT2_VOICE_FILE (0xD48 + 100000 + 13306) /* the menu's voices, one per line of part 25 */
 +#define BT2_VOICE_ENGLISH 1049
++extern void Port_Preload(int key); /* plat_fcache.c */
 +#define LINE_NUMBER 207  /* the text part: the chapters' names, their numbers, the episodes' descriptions */
 +#define LINE_EPISODE 361
 +static const s8 kStoryMovies[] = {6, 0};
@@ -1125,6 +1341,7 @@ index 0000000..2deda75
 +        if (press & (0x400 | 0x200 | 0xF)) { sMenu.idle = 0; } else { chat(); }
 +        by = press & 1 ? -1 : press & 2 ? 1 : 0;
 +        n = kEpisodeFirst[sMenu.list[sMenu.cursor] + 1] - kEpisodeFirst[sMenu.list[sMenu.cursor]];
++        Port_Preload(34 + 3 * (kEpisodeFirst[sMenu.list[sMenu.cursor]] + sMenu.chapter)); /* the chapter under the cursor */
 +        if (press & 0x400) {
 +            Snd_PlaySe(1, 2);
 +            if (sMenu.page == MENU_EPISODE) {
@@ -1809,10 +2026,10 @@ index 0000000..2deda75
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..51ce65b
+index 0000000..31c8888
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,859 @@
+@@ -0,0 +1,878 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -1963,6 +2180,9 @@ index 0000000..51ce65b
 + * scene says. The real fighters are hidden until the fight starts.
 + */
 +extern int Port_Bt2Fast(void);
++extern void Port_Preload(int key); /* plat_fcache.c: a chapter's files are read ahead by a thread of their own */
++extern void Port_PreloadNote(int key);
++extern void Port_PreloadLog(void);
 +
 +s32 Bt2Story_IsScript(s32 file) { return file >= BT2_FILE(0) && file < BT2_FILE(13234); }
 +
@@ -2194,6 +2414,8 @@ index 0000000..51ce65b
 +        above = ground.y;
 +        raise_to_floor(&ground);
 +        pos->y += ground.y - above;
++    } else {
++        raise_to_floor(pos); /* in a dip that BT3's stage does not have */
 +    }
 +    sView.up[who] = pos->y - sView.at[who].y;
 +    if (extra(who) >= 0) { Bt2Cast_Place(extra(who), pos, rot); Bt2Cast_Show(extra(who), !sStory.hidden[who]); }
@@ -2232,7 +2454,10 @@ index 0000000..51ce65b
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        on = Gsc_GetInt();
-+        if (who >= 0 && who < CAST_MAX) { sStory.hidden[who] = !on; }
++        if (who >= 0 && who < CAST_MAX) {
++            sStory.hidden[who] = !on;
++            if (on) { aim_camera(); } /* the shot may be of this one */
++        }
 +        if (extra(who) >= 0) { Bt2Cast_Show(extra(who), on); }
 +    }
 +    return 1;
@@ -2246,7 +2471,10 @@ index 0000000..51ce65b
 +        loop = Gsc_FindOption('l') != 0;
 +        work[0] = extra(who);
 +        if (work[0] < 0) { return 1; }
-+        sStory.hidden[who] = 0; /* (as in BT2: a move brings a hidden character back) */
++        if (sStory.hidden[who]) { /* (as in BT2: a move brings a hidden character back) */
++            sStory.hidden[who] = 0;
++            aim_camera();
++        }
 +        Bt2Cast_Show(work[0], 1);
 +        play_extra(who, type, loop);
 +        return phase == GSC_PHASE_BEGIN_ABORT || loop || !Gsc_FindOption('w');
@@ -2372,6 +2600,7 @@ index 0000000..51ce65b
 +    s32 *work = w, voice;
 +    if (phase == GSC_PHASE_BEGIN) {
 +        work[0] = sStory.line++;
++        if (work[0] == 0) { Port_PreloadLog(); }
 +        work[1] = 450; /* a second and a half after the voice (300 units a second), then on by itself: BT2 waits for a button */
 +        work[2] = 0;
 +        wrap_text((u16 *)BtlScript_GetText(work[0])); /* (the file is still loading when the scene is set up) */
@@ -2392,9 +2621,13 @@ index 0000000..51ce65b
 +    }
 +    if (phase == GSC_PHASE_UPDATE) {
 +        if (++work[2] > 5 && Port_Bt2Button()) { return 1; }
-+        if (Port_Bt2Fast() && work[2] > 40) { Voice_Stop(0); return 1; }
++        if (Port_Bt2Fast() && work[2] > 40 && !gBtlScript.cam.active) { Voice_Stop(0); return 1; }
 +        move_mouth(work[0], !Voice_IsStopped(0));
 +        if (Voice_IsStopped(0)) { work[1] -= 10; }
++        if (gBtlScript.cam.active) { /* many shots start at the feet and end on the face: let them, and look at it for a second */
++            if (work[1] < 300) { work[1] = 300; }
++            return 0;
++        }
 +        return work[1] <= 0 && work[2] >= sReadFrames;
 +    }
 +    if (phase == GSC_PHASE_END || phase == GSC_PHASE_BEGIN_ABORT) {
@@ -2418,7 +2651,9 @@ index 0000000..51ce65b
 +                               10009, 10010, 11001, 12001, 12002, 12005, 13001, 13007, 16002};
 +    s32 i;
 +    sStory.active = script >= 0 && Bt2Story_IsScript(script + 0x1FF);
-+    if (!sStory.active) { return 0; }
++    if (!sStory.active) { Port_PreloadNote(0); return 0; }
++    Port_PreloadNote(script + 0x1FF - BT2_FILE(0));
++    Port_Preload(script + 0x1FF - BT2_FILE(0));
 +    sStory.started = sStory.line = sStory.count = sStory.fight = 0;
 +    sStory.cast[0] = sStory.cast[1] = sStory.mine = sStory.foe = -1;
 +    for (i = 0; i < SLOT_MAX; i++) { sStory.slotModel[i] = -1; sStory.slotMoves[i] = NULL; }
@@ -2530,6 +2765,7 @@ index 0000000..51ce65b
 +/* The battle is over: the animation files. */
 +void Bt2Story_Free(void) {
 +    s32 i;
++    Port_PreloadNote(0);
 +    if (sStory.active && sStory.spots != NULL) { Heap_Free(sStory.spots); }
 +    sStory.spots = NULL;
 +    for (i = 0; i < SLOT_MAX; i++) {
@@ -3138,3 +3374,92 @@ index 6cad76d..a04b338 100644
      return data;
  }
  
+diff --git a/src/sys/loading.c b/src/sys/loading.c
+index 88205c4..8f34a28 100644
+--- a/src/sys/loading.c
++++ b/src/sys/loading.c
+@@ -63,11 +63,74 @@ extern void Pad_Update(void);
+ 
+ #define SPRITE_END(p) SPRITE(p, LOAD_SPR_END, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+ 
++#ifdef PORT
++extern int Port_LoadFast(void); /* plat_stub.c: 0 online and with recorded input, where every frame counts */
++extern int Port_LoadMs(void);
++extern void Port_LoadLog(int ms, int shown);
++extern void ADXM_ExecMain(void);
++#define LOAD_QUIET_MS 400 /* a load shorter than this shows no loading screen */
++#define LOAD_SLICE_MS 25
++
++/* PC build: the original steps one job a frame (a file takes five) and fades for two seconds. Here the jobs run back
++   to back; the loading screen only comes up when they take longer than a moment. Ends as the original does, with
++   fade 0 closed. */
++static void load_run_fast(void) {
++    s32 busy = 1, shown = 0, begin = Port_LoadMs(), start;
++
++    PadWatch_SetEnabled(0);
++    Dma_ResetBuffers();
++    Fade_ResetAll();
++    gProgress->flags |= PROGRESS_FLAG_LOADING;
++    Fade_Start(0, 0, 0.01f);
++    while (busy || !Fade_IsDone(0)) {
++        Gfx_BeginFrame();
++        Pad_Update();
++        start = Port_LoadMs();
++        do {
++            Snd_Update();
++            ADXM_ExecMain();
++            busy = busy && Job_Run();
++        } while (busy && Port_LoadMs() - start < (shown ? LOAD_SLICE_MS : LOAD_QUIET_MS));
++        if (shown) {
++            Load_UpdateScreen();
++            Load_DrawScreen();
++        }
++        Gfx_EndFrame(1);
++        Dma_Flush();
++        if (shown) {
++            Load_ReadInput();
++        }
++        if (busy && !shown) {
++            shown = 1;
++            Load_InitScreen();
++            Fade_Start(0, 1, 0.1f);
++        } else if (!busy && shown) {
++            shown = 0;
++            Fade_Start(0, 0, 0.1f);
++        }
++    }
++    Dma_ResetBuffers();
++    gProgress->flags &= ~PROGRESS_FLAG_LOADING;
++    PadWatch_SetEnabled(1);
++    Port_LoadLog(Port_LoadMs() - begin, shown);
++}
++#endif
++
+ /* Shows the loading screen and runs the queued jobs until they are done and the fade-out has finished. */
+ void Load_RunBlocking(void) {
+     s32 busy = 1;
+     s32 done = 0;
+     s32 prev;
++#ifdef PORT
++    s32 begin = Port_LoadMs();
++#endif
++
++#ifdef PORT
++    if (Port_LoadFast()) {
++        load_run_fast();
++        return;
++    }
++#endif
+ 
+     PadWatch_SetEnabled(0);
+     Dma_ResetBuffers();
+@@ -101,6 +164,9 @@ void Load_RunBlocking(void) {
+     Dma_ResetBuffers();
+     gProgress->flags &= ~PROGRESS_FLAG_LOADING;
+     PadWatch_SetEnabled(1);
++#ifdef PORT
++    Port_LoadLog(Port_LoadMs() - begin, 1);
++#endif
+ }
+ 
+ /* Fills the sprite list for the current screen type (and scatters the items of type 2). */
