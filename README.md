@@ -72,5 +72,10 @@ Please do not share a built `game` folder, and never attach disc images or anyth
   this project's engine. The port's own code is under the AGPL-3.0; its licences and notices stay in place.
 - **[BT2-Recomp](https://github.com/oric212/BT2-Recomp)** by oric212: the reference for BT2's story.
 
+## Licence
+
+The code in this repository is under the GNU Affero General Public License v3.0, like the port it changes; see
+[LICENSE](LICENSE). The licence does not cover the games or anything read from your discs.
+
 This is an unofficial fan project, not affiliated with or endorsed by Spike or Bandai Namco.
 *Dragon Ball Z: Budokai Tenkaichi 2* and *3* © Spike / Bandai Namco.
