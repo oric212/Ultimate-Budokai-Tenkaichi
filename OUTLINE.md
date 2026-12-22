@@ -146,7 +146,7 @@ A native story module in the port, written for this project, runs BT2's scene fi
 
 ## Changes to the port
 
-Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a.
+Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a. `build.py` fetches that version, applies them and builds the game.
 
 - **BT2's story and tower** (`0002-bt2-story.patch`): the native story module, BT2's story menu and tower. Subtitles are laid out
   again in wide lines and continue by themselves (BT2 waits for a button). All 200 chapters are played by a hidden test run
