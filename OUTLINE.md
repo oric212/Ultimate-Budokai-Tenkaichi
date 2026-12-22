@@ -142,6 +142,11 @@ A native story module in the port, written for this project, runs BT2's scene fi
   two modes' own BT2 icons for the main menu from the user's disc. The world map stays left out.
 - The voices of BT2's scenes and story menu follow the game's own voice option (English by default);
   "BT2 story voices" in the settings window's audio page can pick English or Japanese for them alone.
+- Eight chapters have a voiced story event (files 654 to 662, named by command 1003 of the chapter's map script), before or after
+  the after-fight scene. Its lines play with BT2's voices, text and timing, but over an empty view of the chapter's stage: BT2's
+  event stages (an older model format, `3map`), camera flights and effects are not read yet, so its characters are left out.
+- Narrator lines without a voice are silent in BT2 too: wherever such a line has its own place among the voice files, the file
+  there is an empty stub in both languages (559 of 613; the other 54 have no voice number to look up).
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port

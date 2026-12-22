@@ -2058,10 +2058,10 @@ index 0000000..f008dfb
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..eaca9f0
+index 0000000..7ca22a5
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,879 @@
+@@ -0,0 +1,946 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2178,15 +2178,22 @@ index 0000000..eaca9f0
 +    s32 placed[CAST_MAX];    /* the scene has placed this one itself */
 +    s32 hidden[CAST_MAX];    /* the scene has hidden this one: placing does not bring it back */
 +    s32 begun;               /* everybody has been put on their spot */
++    s32 event;               /* the scene is a narrated event */
 +    f32 (*spots)[4];         /* BT2's spots of this stage: x, z, then the point looked at */
 +} sStory;
 +
 +/* The story part being played: its before-fight scene, the fight and the after-fight scene (kept between battles). */
-+enum { PART_NONE, PART_FIGHT, PART_AFTER, PART_RESULT };
++enum { PART_NONE, PART_FIGHT, PART_AFTER, PART_RESULT, PART_EVENT };
++/* Eight parts also have a narrated event (command 1003 of their map script): kind 1 comes before the after-fight
++   scene, kind 2 behind it. */
++#define EVENT_FIRST 654
++#define EVENT_LAST 663
++#define IS_EVENT(scene) ((scene) >= EVENT_FIRST && (scene) <= EVENT_LAST)
 +static struct {
 +    s32 state, scene;        /* scene = BT2's file number of the before-fight scene; the after-fight one is the next */
 +    s32 money, rule, bgm, stage;
 +    s32 mates, team[7];      /* the fighters BT2 gives the player for this part: how many, model files */
++    s32 event, eventKind;    /* its narrated event: BT2's file number, or -1 */
 +} sPart;
 +
 +#define RULE_TIME_WINS 1 /* lasting until the time is over wins the fight */
@@ -2233,6 +2240,7 @@ index 0000000..eaca9f0
 +static s32 Cmd_LoadChara(s32 phase, void *w) {
 +    s32 who, model;
 +    if (BEGIN(phase)) {
++        if (sStory.event) { return 1; } /* they are made for BT2's own event stages */
 +        who = Gsc_GetInt();
 +        model = Gsc_GetInt();
 +        if (who == 0) { sStory.player = model; }
@@ -2258,6 +2266,7 @@ index 0000000..eaca9f0
 +static s32 Cmd_Setup(s32 phase, void *w) {
 +    s32 who, slot;
 +    if (BEGIN(phase)) {
++        if (sStory.event) { return 1; }
 +        who = Gsc_GetInt();
 +        slot = Gsc_GetInt();
 +        if (who >= 0 && who < CAST_MAX && slot >= 0 && slot < SLOT_MAX) { sStory.slot[who] = slot; }
@@ -2499,6 +2508,7 @@ index 0000000..eaca9f0
 +static s32 Cmd_Move(s32 phase, void *w) {
 +    s32 *work = w, who, type, loop;
 +    if (BEGIN(phase)) {
++        if (sStory.event) { return 1; }
 +        who = Gsc_GetInt();
 +        type = Gsc_GetInt();
 +        loop = Gsc_FindOption('l') != 0;
@@ -2671,6 +2681,43 @@ index 0000000..eaca9f0
 +    return 1;
 +}
 +
++/* A shot of a narrated event. -m: a line begins at that frame. BT2's event stages, camera flights and effects are
++   not read yet: the view goes slowly round over the part's own stage instead. */
++#define SHOT_TURN 0.0006f
++static s32 Cmd_Shot(s32 phase, void *w) {
++    s32 *work = w; /* 0..2: the line being said, as Cmd_Say has it; 3: lines begun; 4: one is being said */
++    if (phase == GSC_PHASE_BEGIN) {
++        work[3] = work[4] = 0;
++        if (!sView.fixed) {
++            sView.pos.x = 0.0f; sView.pos.y = -28.0f; sView.pos.z = 0.0f; sView.pos.w = 1.0f;
++            to_stage(&sView.pos);
++            sView.rot.x = DEG2RAD(4.0f); sView.rot.y = sView.rot.z = 0.0f; sView.rot.w = 1.0f;
++            sView.fixed = 1;
++        }
++        aim_camera();
++        return 0;
++    }
++    if (phase == GSC_PHASE_UPDATE) {
++        sView.rot.y += SHOT_TURN;
++        aim_camera();
++        if (work[4]) {
++            if (!Cmd_Say(phase, w)) { return 0; }
++            Cmd_Say(GSC_PHASE_END, w);
++            work[4] = 0;
++        }
++        if (!Gsc_FindOptionN('m', work[3])) { return 1; }
++        if (Port_Bt2Fast() || Gsc_GetCurrentTime() >= Gsc_GetInt() * 10) { /* (30 frames, 300 units a second) */
++            work[3]++;
++            work[4] = 1;
++            Cmd_Say(GSC_PHASE_BEGIN, w);
++            work[1] = 60; /* the next line has its own time */
++        }
++        return 0;
++    }
++    if (work[4]) { Cmd_Say(GSC_PHASE_END, w); work[4] = 0; }
++    return 1;
++}
++
 +static void add(s32 id, GscHandler handler) {
 +    s32 i;
 +    for (i = 0; sTable[i].handler != 0; i++) { }
@@ -2680,13 +2727,14 @@ index 0000000..eaca9f0
 +
 +/* Before a battle is loaded: BT2's commands instead of this game's when the battle's script is a BT2 scene. */
 +s32 Bt2Story_Begin(s32 script) {
-+    static const s16 kNop[] = {1005, 1006, 1007, 1009, 4003, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
-+                               10009, 10010, 11001, 12001, 12002, 12005, 13001, 13007, 16002};
++    static const s16 kNop[] = {1003, 1005, 1006, 1007, 1009, 4003, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
++                               10001, 10009, 10010, 11001, 12001, 12005, 4007, 13001, 13007, 16002};
 +    s32 i;
 +    sStory.active = script >= 0 && Bt2Story_IsScript(script + 0x1FF);
 +    if (!sStory.active) { Port_PreloadNote(0); return 0; }
 +    Port_PreloadNote(script + 0x1FF - BT2_FILE(0));
 +    Port_Preload(script + 0x1FF - BT2_FILE(0));
++    sStory.event = IS_EVENT(script + 0x1FF - BT2_FILE(0));
 +    sStory.started = sStory.line = sStory.count = sStory.fight = 0;
 +    sStory.cast[0] = sStory.cast[1] = sStory.mine = sStory.foe = -1;
 +    for (i = 0; i < SLOT_MAX; i++) { sStory.slotModel[i] = -1; sStory.slotMoves[i] = NULL; }
@@ -2715,6 +2763,7 @@ index 0000000..eaca9f0
 +    add(10004, (GscHandler)Cmd_FadeIn);
 +    add(10006, (GscHandler)Cmd_FadeOut);
 +    add(12004, Cmd_Camera);
++    add(12002, Cmd_Shot);
 +    add(12008, Cmd_Shake);
 +    add(13002, Cmd_Lines);
 +    add(13004, Cmd_Say);
@@ -2733,7 +2782,7 @@ index 0000000..eaca9f0
 +    Gsc_RunAction(script, 1001);
 +    find_cast();
 +    if (sStory.spots != NULL) { Heap_Free(sStory.spots); }
-+    sStory.spots = sStory.map >= 0 ? File_LoadSync(BT2_FILE(sStory.map), NULL, 0) : NULL;
++    sStory.spots = sStory.map >= 0 && !sStory.event ? File_LoadSync(BT2_FILE(sStory.map), NULL, 0) : NULL;
 +    if (!sStory.fight) { /* an after-fight scene: only its two characters and its stage */
 +        Battle_ClearWork();
 +        BattleSetup_SetRule(0, 1, sPart.bgm, 0, 3, map_stage(sStory.map), 0);
@@ -2850,10 +2899,23 @@ index 0000000..eaca9f0
 +}
 +
 +/* The part's team list lies in the place of BT2's map script, which this game does not use: a count, then up to seven. */
++/* The part's narrated event, when it is of that kind; once. */
++static s32 start_event(s32 kind) {
++    s32 event = sPart.event;
++    if (event < 0 || sPart.eventKind != kind) { return 0; }
++    sPart.event = -1;
++    if (kind == 1) { sPart.state = PART_EVENT; }
++    Port_Bt2Log("narrated event: file, kind", event, kind);
++    start_scene(event);
++    return 1;
++}
 +static void load_team(s32 scene) {
 +    s32 *file = File_LoadSync(BT2_FILE(scene - 1), NULL, 0), i;
 +    sPart.mates = 0;
++    sPart.event = -1;
 +    if (file == NULL) { return; }
++    sPart.eventKind = file[8];
++    if (IS_EVENT(file[9])) { sPart.event = file[9]; }
 +    for (i = 0; i < file[0] && i < 7; i++) { sPart.team[sPart.mates++] = file[i + 1]; }
 +    Heap_Free(file);
 +}
@@ -2875,11 +2937,16 @@ index 0000000..eaca9f0
 +        if (flags & 8) { sPart.state = PART_NONE; return 0; } /* left through the pause menu */
 +        if ((flags & 1) || sPart.rule == RULE_LOSS_GOES_ON) {
 +            sPart.state = PART_AFTER;
-+            start_scene(sPart.scene + 1);
++            if (!start_event(1)) { start_scene(sPart.scene + 1); }
 +            return 1;
 +        }
 +        show_result(0);
++    } else if (sPart.state == PART_EVENT) { /* it came first: now the scene after the fight */
++        sPart.state = PART_AFTER;
++        start_scene(sPart.scene + 1);
++        return 1;
 +    } else if (sPart.state == PART_AFTER) {
++        if (start_event(2)) { return 1; }
 +        show_result(1);
 +    }
 +    return 0;

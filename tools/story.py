@@ -6,6 +6,7 @@ import cast, scripts
 
 VOICE_EN = 5110  # the English voice of a line = the Japanese one's file number + this
 SCENE_ONLY = 15490, 15492, 15502, 15504, 15506, 15508, 15510, 15837  # characters who only appear in scenes
+EVENTS = 654  # the narrated events, 654 to 663
 FIRST, COUNT = 33, 621  # three scene files per story part: the map (not used here), before the fight, after it
 
 
@@ -17,6 +18,16 @@ def team(archive, n):
             for code in scripts.load(data)[0].values():
                 mates += [ops[0] for kind, command, ops, _ in code if kind == "cmd" and command == 1009 and ops[0] not in mates]
     return mates[:7]
+
+
+def event(archive, n):
+    """The narrated event of a part (command 1003 of its map script): kind (1 = before the after-fight scene, 2 = behind it), file."""
+    if archive[n][:4] == b"GSCF":
+        for code in scripts.load(archive[n])[0].values():
+            for kind, command, ops, _ in code:
+                if kind == "cmd" and command == 1003:
+                    return ops[0], ops[1]
+    return 0, -1
 
 
 def spots(stage):
@@ -33,9 +44,10 @@ def main():
     first = int(sys.argv[3]) if len(sys.argv) > 3 else FIRST
     count = int(sys.argv[4]) if len(sys.argv) > 4 else COUNT
     files, teams, stages, models = set(), {}, set(), set()
-    for n in range(first, first + count):
+    events = range(EVENTS, EVENTS + 10) if len(sys.argv) < 4 else ()
+    for n in (*range(first, first + count), *events):
         data = archive[n]
-        if (n - FIRST) % 3 == 0:
+        if n < EVENTS and (n - FIRST) % 3 == 0:
             teams[n] = team(archive, n)
             continue
         if data[:4] != b"GSCF":
@@ -43,11 +55,11 @@ def main():
         files.add(n)
         for code in scripts.load(data)[0].values():
             for kind, command, ops, options in code:
-                if kind == "cmd" and command == 4002:
+                if kind == "cmd" and command == 4002 and n < EVENTS:
                     stages.add(ops[0])
                 if kind == "cmd" and command == 4004:
                     files.add(ops[0])
-                if kind == "cmd" and command == 4001:
+                if kind == "cmd" and command == 4001 and n < EVENTS:
                     files.add(ops[2])  # the fighter's scene animations
                     models.update({ops[1]} & set(SCENE_ONLY))
                 if kind == "cmd" and command == 13002:
@@ -57,7 +69,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     size = sum((out / f"{100000 + n}.bin").write_bytes(file(n)) for n in files)
     for n, mates in teams.items():
-        (out / f"{100000 + n}.bin").write_bytes(struct.pack("<8i", len(mates), *mates, *[-1] * (7 - len(mates))))
+        (out / f"{100000 + n}.bin").write_bytes(struct.pack("<10i", len(mates), *mates, *[-1] * (7 - len(mates)), *event(archive, n)))
     fighter = (out.parent.parent / "pzs3us1/01424.bin").read_bytes()
     for n in models:
         (out / f"{100000 + n}.bin").write_bytes(cast.convert(file(n), fighter))
