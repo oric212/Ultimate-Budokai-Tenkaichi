@@ -14,7 +14,7 @@ One game with BT3's combat, BT2's story, and the modes, music, fighters and stag
 | Loading | Almost instant |
 | BT2 story | Kept, without the map sections |
 | Events during story fights | Work as in BT3 |
-| Fights and duplicate fighters | BT3's version, with BT3's costumes; BT2's costumes are left out |
+| Fights and duplicate fighters | BT3's version, with BT3's costumes; BT2's costumes are left out. Story scenes and fights use the BT3 costume that matches the outfit BT2's scene asks for |
 | Dragon Balls and items from BT2's map | Given as fight rewards |
 | BT2's 41 optional town fights | Kept as a separate list of extra battles |
 | BT3's own story mode | Kept, as its own main menu entry |
@@ -69,10 +69,30 @@ rewards, and their 41 optional fights become the extra battles list.
 
 So the BT2 content to add is the songs, the story and any BT2-only modes. No stage or fighter needs converting.
 
+## Z-items (decided 2026-12-22)
+
+- Every Z-item can be obtained, except the green ones that unlock characters: BT3's own story unlocks those characters.
+- Items that came from BT2's map, towns and shop move to fight rewards or BT3's shop.
+- To check: which BT2 items also exist in BT3, and under which numbers. Scene files name items by BT2's numbers, so the story
+  module needs a table from BT2's to BT3's.
+
+## How the story runs (decided 2026-12-22)
+
+A native story module in the port, written for this project, runs BT2's scene files as they are on the user's disc.
+
+- Both games use the same script container, and BT3's script machine (`src/sys/gsc.c`) takes any command table. The module is a
+  table of BT2's commands, carried out with BT3's fighters, camera, text and fades.
+- The 400 cutscene files use about 40 commands. BT2-Recomp is the reference for what each one does.
+- Text files have the same layout in both games. Command 1010 holds a fight's rules, teams and rewards.
+- The map, towns, shop and chases are not needed.
+
 ## Changes to the port
 
 Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a.
 
+- **BT2's story** (`0002-bt2-story.patch`): the native story module. Working for the first part: cutscene, voices, mouths,
+  outfits, then the fight. Subtitles are laid out again in wide lines and continue by themselves (BT2 waits for a
+  button). Not yet: the scene after the fight, rewards, the next part, scenes with more than two characters.
 - **Music distortion** (`0001-music-distortion.patch`): the port added the music's left and right channels at full level and
   cut off what went over the limit, up to 3.4% of a stretch of BT2's song 1. It now mixes at half level and restores the volume at
   the output. This affects BT3's own music too, and the newest upstream code (checked 2026-12-22) still has it, so it is worth
