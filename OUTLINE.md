@@ -121,6 +121,11 @@ A native story module in the port, written for this project, runs BT2's scene fi
   (four Saibamen). Whoever the scene does not place stands on their numbered spot of BT2's stage file.
 - The eight scene-only characters: both games keep the same meshes and textures, only the file header and the order of the
   sections differ, so `tools/cast.py` re-orders the files from the user's disc.
+- BT3's version of three stages is placed differently: the Cell Games arena is 15 units higher, the tournament ring 12,
+  and the Time Chamber's open ground is 520 units further forward. Scenes there move along, characters and camera both.
+  Where one of BT3's hills is higher than BT2's, whoever stands there and the camera looking at them are raised onto it.
+  Known: two shots of chapter 595 and the last one of 142 look into BT3 scenery that BT2's Namek does not have there.
+- With smooth motion on, no in-between picture is made across a camera cut.
 - Characters do not turn see-through near the camera in a scene, as fighters do in a fight.
 - Scenes, fights and the tower play the songs BT2 names for them; most parts use two or three.
 
@@ -128,7 +133,8 @@ A native story module in the port, written for this project, runs BT2's scene fi
 
 - What is cleared in the story and the tower is kept in `bt2_progress.bin` in the saves folder; money goes into BT3's save.
 - The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
-  tower's; `tools/menus.py` prepares both menus from the user's disc. The world map stays left out.
+  tower's; `tools/menus.py` prepares both menus, the guide's voice lines and the
+  two modes' own BT2 icons for the main menu from the user's disc. The world map stays left out.
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port

@@ -14,6 +14,8 @@ from disc import Disc
 MENUS = (("tower", 1369), ("story", 1363))
 FACES = {("tower", 0): 27, ("tower", 3): 2, ("tower", 4): 19}  # the packed part with the fighters' small pictures
 MENU_FILES = 160000  # past the numbers of BT2's own files (100000 + n), which tools/story.py uses
+GUIDE_VOICES, GUIDE_LINES = (13306, 14355), 40  # what Goku says in the story menu: Japanese, English
+MAIN_MENU, MODE_ICONS, ICON_FILE = 1349, 9, MENU_FILES + 400  # the main menu; its part with the modes' animated icons
 PORTRAITS, FIGHTERS = 1387, 130  # the large pictures of the character select, one file per fighter
 
 
@@ -36,7 +38,8 @@ def pack(ps):
 
 
 def main():
-    files = Disc(sys.argv[1]).archive("DATA/ZS2US_1.AFS")
+    disc = Disc(sys.argv[1])
+    files, second = disc.archive("DATA/ZS2US_1.AFS"), disc.archive("DATA/ZS2US_2.AFS")
     out = os.path.join(sys.argv[2], "gamedata", "mods", "pzs3us2")
     os.makedirs(out, exist_ok=True)
     for m, (name, n) in enumerate(MENUS):
@@ -53,6 +56,15 @@ def main():
         with open(os.path.join(out, f"{MENU_FILES + 200 + i}.bin"), "wb") as f:
             f.write(bpe.unpack(files[PORTRAITS + i]))
     print("portraits", FIGHTERS)
+    icons = parts(bpe.unpack(parts(files[MAIN_MENU])[0]))[MODE_ICONS]
+    with open(os.path.join(out, f"{ICON_FILE}.bin"), "wb") as f:
+        f.write(pack([icons]))
+    print("mode icons", len(icons), "bytes")
+    for first in GUIDE_VOICES:
+        for n in range(first, first + GUIDE_LINES):
+            with open(os.path.join(out, f"{100000 + n}.bin"), "wb") as f:
+                f.write(second[n - len(files)])
+    print("guide voices", len(GUIDE_VOICES) * GUIDE_LINES)
 
 
 if __name__ == "__main__":
