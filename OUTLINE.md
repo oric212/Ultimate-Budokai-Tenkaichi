@@ -150,6 +150,9 @@ A native story module in the port, written for this project, runs BT2's scene fi
   these events only follow a won fight there.
 - Narrator lines without a voice are silent in BT2 too: wherever such a line has its own place among the voice files, the file
   there is an empty stub in both languages (559 of 613; the other 54 have no voice number to look up).
+  A sound recording of the running BT2 (episode 21, part 4) agrees: only the song plays until the first character speaks.
+- Subtitles are laid out again from BT2's text: words it broke at a line's end are joined ("Z-fighters", "battlefield"), and the
+  lines of one subtitle are kept about the same length. BT2's own spelling mistakes are left as they are.
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port
