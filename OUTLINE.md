@@ -140,6 +140,8 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
   tower's; `tools/menus.py` prepares both menus, the guide's voice lines and the
   two modes' own BT2 icons for the main menu from the user's disc. The world map stays left out.
+- The voices of BT2's scenes and story menu follow the game's own voice option (English by default);
+  "BT2 story voices" in the settings window's audio page can pick English or Japanese for them alone.
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port

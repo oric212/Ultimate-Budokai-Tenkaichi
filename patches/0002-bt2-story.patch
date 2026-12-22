@@ -212,6 +212,27 @@ index d670762..9bcde1e 100644
          if (seq[0x11] == 0x90) { /* note on: 90, 00, timbre, velocity */
              timbre = seq[0x13];
          }
+diff --git a/port/src/gs/ui.cpp b/port/src/gs/ui.cpp
+index 7b5b7eb..e9d3510 100644
+--- a/port/src/gs/ui.cpp
++++ b/port/src/gs/ui.cpp
+@@ -1627,6 +1627,16 @@ static void audio_tab(PortVideo &v) {
+     ImGui::SetItemTooltip("Hits, blasts, menu sounds. Takes effect with the next sound that starts.");
+     ImGui::SliderInt("Voices", &v.voices, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+     ImGui::SetItemTooltip("The fighters' voices in a fight and the spoken lines outside one.");
++    {   // the language of BT2's cutscenes and story menu (plat_story.c)
++        static const char *const kBt2Voice[] = {"Same as the game's voice option", "English", "Japanese"};
++        int voice = Port_Setting("bt2_voice", 0);
++        if (voice < 0 || voice > 2) { voice = 0; }
++        if (ImGui::Combo("BT2 story voices", &voice, kBt2Voice, 3)) {
++            Port_SettingSave("bt2_voice", voice);
++            Port_SettingsWrite();
++        }
++        ImGui::SetItemTooltip("The language spoken in BT2's cutscenes and story menu. Heard from the next line on.");
++    }
+     ImGui::SliderInt("Stage sounds", &v.stage, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+     ImGui::SetItemTooltip("A stage's background sound (wind, water) and its own effects.");
+     {
 diff --git a/port/src/headless.c b/port/src/headless.c
 index a2b697e..0b884c1 100644
 --- a/port/src/headless.c
@@ -557,10 +578,10 @@ index 909ac29..cf717d4 100644
 +}
 diff --git a/port/src/plat_story.c b/port/src/plat_story.c
 new file mode 100644
-index 0000000..2f84a66
+index 0000000..76dd754
 --- /dev/null
 +++ b/port/src/plat_story.c
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,76 @@
 +/* What src/battle/bt2_story.c (BT2's story) needs of the host. */
 +#include <stdio.h>
 +#include <stdlib.h>
@@ -574,6 +595,15 @@ index 0000000..2f84a66
 +    int now = Port_PadCross(), hit = now && !was;
 +    was = now;
 +    return hit;
++}
++
++/* The language BT2's story and menu speak: 1 = English. The setting "bt2_voice" (the Audio tab): 0 = as the game's own
++   voice option (`game`), 1 = English, 2 = Japanese. Read at every line, so a change is heard at the next one. */
++extern int Port_Setting(const char *name, int def);
++int Port_Bt2English(int game) {
++    const char *test = getenv("BT2_VOICE");
++    int v = test != NULL ? atoi(test) : Port_Setting("bt2_voice", 0);
++    return v == 1 ? 1 : v == 2 ? 0 : game != 0;
 +}
 +
 +void Port_Bt2Log(const char *what, int a, int b) {
@@ -828,10 +858,10 @@ index 0000000..176b91d
 +#endif
 diff --git a/src/battle/bt2_menu.c b/src/battle/bt2_menu.c
 new file mode 100644
-index 0000000..c8dd61e
+index 0000000..f008dfb
 --- /dev/null
 +++ b/src/battle/bt2_menu.c
-@@ -0,0 +1,1192 @@
+@@ -0,0 +1,1194 @@
 +#include "common.h"
 +#include "menu/menu_n.h"
 +#include "sys/pad.h"
@@ -843,6 +873,8 @@ index 0000000..c8dd61e
 +extern void TextBox_SetColor(MTextBox *box, u32 rgba);
 +extern void TextBox_SetColor2(MTextBox *box, u32 rgba);
 +extern s32 BtlScript_GetVoiceFile(s32 line);
++extern s32 BtlScript_GetStory(void);
++extern s32 Port_Bt2English(s32 game); /* port/src/plat_story.c */
 +extern void LipSync_Start(u8 *data);
 +extern void Voice_StopWithLip(void);
 +extern void Voice_Play(s32 voice, s32 id, s32 vol, s32 pan);
@@ -1195,7 +1227,7 @@ index 0000000..c8dd61e
 +/* Goku says a line of part 25: its voice, and part 26 moves his mouth. */
 +static void say(s32 n, s32 guide) {
 +    u8 *lip = MPACK_AT(sScr.res, 27);
-+    s32 english = BtlScript_GetVoiceFile(0) >= 0x47E0;
++    s32 english = Port_Bt2English(BtlScript_GetVoiceFile(0) - BtlScript_GetStory() * 300 >= 0x47E0);
 +    pose(guide);
 +    sMenu.line = n;
 +    sMenu.idle = 0;
@@ -2026,10 +2058,10 @@ index 0000000..c8dd61e
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..31c8888
+index 0000000..eaca9f0
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,878 @@
+@@ -0,0 +1,879 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2069,6 +2101,7 @@ index 0000000..31c8888
 +extern void *File_Request(s32 id, void *buf);
 +extern void Heap_Free(void *p);
 +extern s32 Port_Bt2Button(void); /* port/src/plat_story.c: cross pressed on pad 1 */
++extern s32 Port_Bt2English(s32 game); /* the voices: 1 = English */
 +extern s32 Port_Bt2Test(void);   /* testing: 1 = win the fight, 2 = lose it */
 +extern void BtlCtrl_LowerHp(s32 side, s32 member, f32 percent);
 +extern void Port_Bt2Log(const char *what, int a, int b);
@@ -2613,7 +2646,7 @@ index 0000000..31c8888
 +        }
 +        voice = work[0] < sStory.count ? sStory.lines[work[0]].voice : -1;
 +        if (voice >= 0) {
-+            Voice_PlayDefault(0, BT2_FILE(voice) + (BtlScript_GetVoiceFile(0) >= 0x47E0 ? BT2_VOICE_EN : 0));
++            Voice_PlayDefault(0, BT2_FILE(voice) + (Port_Bt2English(BtlScript_GetVoiceFile(0) - BtlScript_GetStory() * 300 >= 0x47E0) ? BT2_VOICE_EN : 0));
 +        }
 +        Port_Bt2Log("line, voice", work[0], voice);
 +        Port_Bt2Log("line, least frames", work[0], sReadFrames);
