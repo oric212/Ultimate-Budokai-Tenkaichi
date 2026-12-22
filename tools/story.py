@@ -1,11 +1,28 @@
 """Copies BT2's story files (scenes, text, voices) from the user's own disc image into the game's data folder, unchanged.
 usage: python tools/story.py <bt2.iso> <gamedata folder> [first scene file] [how many]   (default: every story scene)"""
-import pathlib, sys
+import pathlib, struct, sys
 from disc import Disc
-import scripts
+import cast, scripts
 
 VOICE_EN = 5110  # the English voice of a line = the Japanese one's file number + this
+SCENE_ONLY = 15490, 15492, 15502, 15504, 15506, 15508, 15510, 15837  # characters who only appear in scenes
 FIRST, COUNT = 33, 621  # three scene files per story part: the map (not used here), before the fight, after it
+
+
+def team(archive, n):
+    """The fighters BT2 gives the player for a part (command 1009): those its map script names, then those its scene adds."""
+    mates = []
+    for data in (archive[n], archive[n + 1]):
+        if data[:4] == b"GSCF":
+            for code in scripts.load(data)[0].values():
+                mates += [ops[0] for kind, command, ops, _ in code if kind == "cmd" and command == 1009 and ops[0] not in mates]
+    return mates[:7]
+
+
+def spots(stage):
+    """The 32 numbered spots of a BT2 stage where scenes put characters: x, z and the point looked at (x, z)."""
+    at = struct.unpack_from("<I", stage, 8)[0] + 0xD0
+    return b"".join(stage[at + 32 * i + k : at + 32 * i + k + 4] for i in range(32) for k in (0, 8, 16, 24))
 
 
 def main():
@@ -15,24 +32,38 @@ def main():
     out = pathlib.Path(sys.argv[2]) / "mods/pzs3us2"
     first = int(sys.argv[3]) if len(sys.argv) > 3 else FIRST
     count = int(sys.argv[4]) if len(sys.argv) > 4 else COUNT
-    files = set()
+    files, teams, stages, models = set(), {}, set(), set()
     for n in range(first, first + count):
         data = archive[n]
-        if data[:4] != b"GSCF" or (n - FIRST) % 3 == 0:
+        if (n - FIRST) % 3 == 0:
+            teams[n] = team(archive, n)
+            continue
+        if data[:4] != b"GSCF":
             continue
         files.add(n)
         for code in scripts.load(data)[0].values():
             for kind, command, ops, options in code:
+                if kind == "cmd" and command == 4002:
+                    stages.add(ops[0])
                 if kind == "cmd" and command == 4004:
                     files.add(ops[0])
                 if kind == "cmd" and command == 4001:
                     files.add(ops[2])  # the fighter's scene animations
+                    models.update({ops[1]} & set(SCENE_ONLY))
                 if kind == "cmd" and command == 13002:
                     lines = options.get("d", [])
                     files.update(v + k for v in lines[5::8] if v >= 0 for k in (0, VOICE_EN))
+    assert max(files | models | stages | set(teams)) < 60000, "file numbers from 160000 on belong to tools/menus.py"
     out.mkdir(parents=True, exist_ok=True)
     size = sum((out / f"{100000 + n}.bin").write_bytes(file(n)) for n in files)
-    print(f"{len(files)} files, {size / 1e6:.1f} MB -> {out}")
+    for n, mates in teams.items():
+        (out / f"{100000 + n}.bin").write_bytes(struct.pack("<8i", len(mates), *mates, *[-1] * (7 - len(mates))))
+    fighter = (out.parent.parent / "pzs3us1/01424.bin").read_bytes()
+    for n in models:
+        (out / f"{100000 + n}.bin").write_bytes(cast.convert(file(n), fighter))
+    for n in stages:
+        (out / f"{100000 + n}.bin").write_bytes(spots(file(n)))
+    print(f"{len(stages)} stages, {len(models)} scene-only characters, {len(teams)} team lists, {len(files)} files, {size / 1e6:.1f} MB -> {out}")
 
 
 main()

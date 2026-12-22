@@ -1,7 +1,7 @@
 """Prepares BT2's own menu screens for the port, from the user's disc: the tower (Ultimate Battle Z) and the story menu.
 
 Each screen is unpacked, its menu movies are converted (tools/movie.py) and it is written as one added file,
-gamedata/mods/pzs3us2/<107000 + 100 * menu + screen>.bin. Pictures and tables stay exactly as they are on the disc.
+gamedata/mods/pzs3us2/<160000 + 100 * menu + screen>.bin. Pictures and tables stay exactly as they are on the disc.
 usage: menus.py <BT2 iso> <game folder>"""
 import os
 import struct
@@ -12,7 +12,8 @@ import movie
 from disc import Disc
 
 MENUS = (("tower", 1369), ("story", 1363))
-FACES = {("tower", 0): 27, ("tower", 3): 2}  # the packed part with the fighters' small pictures
+FACES = {("tower", 0): 27, ("tower", 3): 2, ("tower", 4): 19}  # the packed part with the fighters' small pictures
+MENU_FILES = 160000  # past the numbers of BT2's own files (100000 + n), which tools/story.py uses
 PORTRAITS, FIGHTERS = 1387, 130  # the large pictures of the character select, one file per fighter
 
 
@@ -45,11 +46,11 @@ def main():
                 ps[FACES[name, s]] = bpe.unpack(ps[FACES[name, s]])
             data = pack(ps)
             assert [y[:len(z)] for y, z in zip(parts(data), ps)] == ps
-            with open(os.path.join(out, f"{107000 + 100 * m + s}.bin"), "wb") as f:
+            with open(os.path.join(out, f"{MENU_FILES + 100 * m + s}.bin"), "wb") as f:
                 f.write(data)
             print(name, "screen", s, len(ps), "parts", len(data), "bytes")
     for i in range(FIGHTERS):
-        with open(os.path.join(out, f"{107200 + i}.bin"), "wb") as f:
+        with open(os.path.join(out, f"{MENU_FILES + 200 + i}.bin"), "wb") as f:
             f.write(bpe.unpack(files[PORTRAITS + i]))
     print("portraits", FIGHTERS)
 

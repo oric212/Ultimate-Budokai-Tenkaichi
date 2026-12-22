@@ -50,7 +50,7 @@ left out, and their 41 optional fights become the extra battles list.
 2. **Content test:** compare the two discs' stages and fighters, and play a BT2 song in BT3.
 3. **Story test:** episode 0 part 0 (Piccolo against Raditz) from cutscene to fight to results. This part can be lost and
    still continue, so it also tests the special rule.
-4. **Lists:** compare the modes of the two games, and add BT2's other 35 songs (`tools/songs.py`).
+4. **Lists:** compare the modes of the two games, and add BT2's songs (`tools/songs.py`; all 36 are in).
 5. **Whole story:** convert every episode, then sweep all 200 parts automatically. Then add the 41 extra battles.
 6. **BT2-only modes,** once step 4 shows which there are.
 7. **Main menu and one save.** First a short test: does BT2's menu file load in BT3's menu system? That decides between BT2's
@@ -67,7 +67,11 @@ left out, and their 41 optional fights become the extra battles list.
   whose data is almost all new. BT2's fighter slots 130 to 139 are empty.
 - **Songs:** none of BT2's 36 is on the BT3 disc.
 
-So the BT2 content to add is the songs, the story and any BT2-only modes. No stage or fighter needs converting.
+- **Scene-only characters:** eight characters stand in BT2's scenes without being fighters (King Kai, Babidi and others; 17
+  chapters). BT3 has no model of them, so theirs come from the BT2 disc.
+
+So the BT2 content to add is the songs, the story, its eight scene-only characters and any BT2-only modes. No stage or
+fighter needs converting.
 
 ## Rewards (decided 2026-12-22)
 
@@ -86,10 +90,12 @@ So the BT2 content to add is the songs, the story and any BT2-only modes. No sta
   in BT2's order, with BT2's opponents and computer levels for each game level. A tag match has two
   fighters on each side; every other rule gives the player one. A survival course is a single battle against five opponents,
   and the last rule is one against two. All 84 battles were checked against BT2's rosters.
-- BT2's result screens count points. Until they are done, a won battle pays 1,000 times the game level, given at the end of
-  the run; this amount is ours, not BT2's. A run ends with BT3's result screen.
-- Not known or not done yet: whether BT2 carries health between the battles of a normal course (each starts full here), which stage each
-  battle uses (random here), a course's hidden extra opponent, best points, and the overview and point screens.
+- BT2's own screens frame a run: the match screen with the next opponents, the points and bonuses of each battle, and the end
+  screen with time, record and newly opened courses. The points become money once the course is cleared.
+- Stage and music of each battle, and when a course's hidden opponent joins, follow BT2's tables.
+- Played by the test switch (2026-12-22): a normal course, tag, one against two, survival (won and lost), and the hidden opponent
+  on the highest level.
+- Not known: whether BT2 carries health between the battles of a normal course (each starts full here).
 
 ## How the story runs (decided 2026-12-22)
 
@@ -109,21 +115,29 @@ A native story module in the port, written for this project, runs BT2's scene fi
   engine: combat, models, stages. All 200 fights' opponents have a match (1 to 5 per fight, checked 2026-12-22).
 - BT2's story follows its own order of episodes and parts. Every part is open from the start and can be played in any
   order (asked for 2026-12-22); BT3's own story keeps its normal unlocking.
-- Not exact yet: the opponents' Z-items, and scenes with more than two characters.
+- Not exact yet: the opponents' Z-items.
+- Scenes show everybody BT2 shows, up to ten characters, all as plain models (`bt2_cast.c`) that leave when the fight starts; the
+  two real fighters are hidden until then, because fight rules would push them off their places. Several may share one model
+  (four Saibamen). Whoever the scene does not place stands on their numbered spot of BT2's stage file.
+- The eight scene-only characters: both games keep the same meshes and textures, only the file header and the order of the
+  sections differ, so `tools/cast.py` re-orders the files from the user's disc.
+- Characters do not turn see-through near the camera in a scene, as fighters do in a fight.
+- Scenes, fights and the tower play the songs BT2 names for them; most parts use two or three.
 
 ## BT2's story menu (asked for 2026-12-22)
 
 - What is cleared in the story and the tower is kept in `bt2_progress.bin` in the saves folder; money goes into BT3's save.
 - The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
   tower's; `tools/menus.py` prepares both menus from the user's disc. The world map stays left out.
+- Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port
 
 Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a.
 
-- **BT2's story** (`0002-bt2-story.patch`): the native story module. Working for the first part: cutscene, voices, mouths,
-  outfits, then the fight. Subtitles are laid out again in wide lines and continue by themselves (BT2 waits for a
-  button). Not yet: the scene after the fight, rewards, the next part, scenes with more than two characters.
+- **BT2's story and tower** (`0002-bt2-story.patch`): the native story module, BT2's story menu and tower. Subtitles are laid out
+  again in wide lines and continue by themselves (BT2 waits for a button). All 200 chapters are played by a hidden test run
+  (scene, fight decided by a switch, scene after it, results); fights by hand are still to be tried.
 - **Music distortion** (`0001-music-distortion.patch`): the port added the music's left and right channels at full level and
   cut off what went over the limit, up to 3.4% of a stretch of BT2's song 1. It now mixes at half level and restores the volume at
   the output. This affects BT3's own music too, and the newest upstream code (checked 2026-12-22) still has it, so it is worth
