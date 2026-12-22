@@ -15,11 +15,11 @@ One game with BT3's combat, BT2's story, and the modes, music, fighters and stag
 | BT2 story | Kept, without the map sections |
 | Events during story fights | Work as in BT3 |
 | Fights and duplicate fighters | BT3's version, with BT3's costumes; BT2's costumes are left out. Story scenes and fights use the BT3 costume that matches the outfit BT2's scene asks for |
-| Dragon Balls and items from BT2's map | Given as fight rewards |
+| Dragon Balls and items from BT2's map | Left out: BT2's story pays money only |
 | BT2's 41 optional town fights | Kept as a separate list of extra battles |
 | BT3's own story mode | Kept, as its own main menu entry |
 | Stages | The same stage in both games: BT3's version. Otherwise both are kept |
-| Main menu | BT2's menu, loaded from the user's disc. If that proves too hard: BT3's menu with new entries |
+| Main menu | Only BT2's important menus come over (decided 2026-12-22): its story menu and its tower, each opened by its own entry. Everything else keeps BT3's menus |
 | First version includes | Online play, 60 fps and HD textures |
 | Release | Private for now |
 
@@ -41,8 +41,8 @@ fight setup, rules and rewards, and drops the map commands.
 
 Size: 25 episodes, 200 playable parts, 621 scene files.
 
-**Dropped with the map:** the world map, 73 towns, BT2's shop and the chases. The towns' Dragon Balls and items become fight
-rewards, and their 41 optional fights become the extra battles list.
+**Dropped with the map:** the world map, 73 towns, BT2's shop and the chases. The towns' Dragon Balls and items are
+left out, and their 41 optional fights become the extra battles list.
 
 ## Steps
 
@@ -69,12 +69,20 @@ rewards, and their 41 optional fights become the extra battles list.
 
 So the BT2 content to add is the songs, the story and any BT2-only modes. No stage or fighter needs converting.
 
-## Z-items (decided 2026-12-22)
+## Rewards (decided 2026-12-22)
 
-- Every Z-item can be obtained, except the green ones that unlock characters: BT3's own story unlocks those characters.
-- Items that came from BT2's map, towns and shop move to fight rewards or BT3's shop.
-- To check: which BT2 items also exist in BT3, and under which numbers. Scene files name items by BT2's numbers, so the story
-  module needs a table from BT2's to BT3's.
+- BT2's story parts pay money only: no BT2 items, no Z-items and no Dragon Balls. Z-items come from BT3's own modes and shop.
+
+## BT2's tower (Ultimate Battle Z, asked for 2026-12-22)
+
+- Its own main menu option, with BT2's own menus loaded from the user's disc, not BT3's course screen.
+- 15 courses with 108 fights, on BT2's disc in `DATA/ZS2US_1.AFS` file 1369 (7 packed screens, `tools/bpe.py`). Screen 4 has
+  the courses (part 20), the fights (35) and the items (36, 37).
+- Its menu movies are an older version of BT3's format. `tools/movie.py` converts all 27 and `tools/menus.py`
+  prepares the screens as added files.
+- The course select runs in the port (`engine/src/battle/bt2_menu.c`), with BT2's own rules for opening courses and for which
+  opponents are still hidden. Which picture goes where comes from BT2's menu program. Still to come: the other six screens,
+  the fights, the tower's save and best points.
 
 ## How the story runs (decided 2026-12-22)
 
@@ -85,6 +93,21 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - The 400 cutscene files use about 40 commands. BT2-Recomp is the reference for what each one does.
 - Text files have the same layout in both games. Command 1010 holds a fight's rules, teams and rewards.
 - The map, towns, shop and chases are not needed.
+
+## BT2 fights stay BT2 fights (decided 2026-12-22)
+
+- Each part of BT2's story is its own part in the port, with exactly BT2's fighters, scenes and rules. It never reuses a BT3
+  story fight, even where both games tell the same moment: BT2's Piccolo against Raditz has no Goku in it.
+- The battles are exact: BT2's opponents and their order, computer level, time limit, win rule and scenes. BT3 is only the
+  engine: combat, models, stages. All 200 fights' opponents have a match (1 to 5 per fight, checked 2026-12-22).
+- BT2's story follows its own order of episodes and parts. Every part is open from the start and can be played in any
+  order (asked for 2026-12-22); BT3's own story keeps its normal unlocking.
+- Not exact yet: the opponents' Z-items, and scenes with more than two characters.
+
+## BT2's story menu (asked for 2026-12-22)
+
+- The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
+  tower's; `tools/menus.py` prepares both menus from the user's disc. The world map stays left out.
 
 ## Changes to the port
 

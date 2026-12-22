@@ -1,17 +1,42 @@
 diff --git a/port/src/headless.c b/port/src/headless.c
-index a2b697e..db88037 100644
+index a2b697e..784a769 100644
 --- a/port/src/headless.c
 +++ b/port/src/headless.c
-@@ -122,7 +122,7 @@ int __wrap_Progress_Main(int arg) {
+@@ -121,8 +121,18 @@ int __wrap_Progress_Main(int arg) {
+     }
      port_stage_replace_init();
      path = getenv("BT3_REPLAY");
++    if (getenv("BT2_MENU") != NULL) { /* testing: BT2's tower screen for that many frames (src/battle/bt2_menu.c) */
++        extern void Bt2Tower_Show(int frames);
++        extern int File_LoadPartitionNw(int pt);
++        extern int gPortMenuMode;
++        File_LoadPartitionNw(2);
++        gPortMenuMode = 1;
++        Bt2Tower_Show(atoi(getenv("BT2_MENU")));
++        printf("bt2 menu: closed\n");
++        exit(0);
++    }
  
 -    if (path == NULL && getenv("BT3_DEMO") == NULL) {
 +    if (path == NULL && getenv("BT3_DEMO") == NULL && getenv("BT2_STORY") == NULL) {
          {
              int r;
              /* An online session (gs/net.c) goes straight to the versus mode's character select, with the game's
-@@ -184,6 +184,11 @@ int __wrap_Progress_Main(int arg) {
+@@ -180,10 +190,25 @@ int __wrap_Progress_Main(int arg) {
+             return r;
+         }
+     }
++    if (sBattles > 0 && getenv("BT2_STORY") != NULL) {
++        extern int Bt2Story_Next(void);
++        int more;
++        gPortMenuMode = 1; /* (the result screen is a menu) */
++        more = Bt2Story_Next();
++        gPortMenuMode = 0;
++        if (more) {
++            return 0;
++        }
++    }
+     if (sBattles++ > 0) {
          printf("bt3: battle finished\n");
          exit(0);
      }
@@ -23,13 +48,12 @@ index a2b697e..db88037 100644
      if (path != NULL) {
          static uint8_t buf[REPLAY_FILE_SIZE] __attribute__((aligned(16)));
          FILE *fp = fopen(path, "rb");
-@@ -199,6 +204,20 @@ int __wrap_Progress_Main(int arg) {
+@@ -199,6 +224,21 @@ int __wrap_Progress_Main(int arg) {
              exit(2);
          }
          printf("bt3: replay %s\n", path);
 +    } else if (getenv("BT2_STORY") != NULL) {
 +        /* BT2_STORY=<file> (testing): straight to a scene of BT2's story (src/battle/bt2_story.c) */
-+        extern void BattleSetup_SetScript(int script);
 +        {
 +            extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 +            char where[512];
@@ -38,18 +62,20 @@ index a2b697e..db88037 100644
 +                exit(2);
 +            }
 +        }
-+        Battle_ClearWork();
-+        BattleSetup_SetScript(0xD48 + 100000 + atoi(getenv("BT2_STORY")) - 0x1FF);
++        {
++            extern void Bt2Story_StartPart(int scene);
++            Bt2Story_StartPart(atoi(getenv("BT2_STORY")));
++        }
 +        printf("bt3: BT2 story scene %s\n", getenv("BT2_STORY"));
      } else {
          Demo_SetupBattle();
          printf("bt3: attract-demo battle\n");
 diff --git a/port/src/plat_story.c b/port/src/plat_story.c
 new file mode 100644
-index 0000000..a27f1cd
+index 0000000..fe5931a
 --- /dev/null
 +++ b/port/src/plat_story.c
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,25 @@
 +/* What src/battle/bt2_story.c (BT2's story) needs of the host. */
 +#include <stdio.h>
 +#include <stdlib.h>
@@ -68,6 +94,12 @@ index 0000000..a27f1cd
 +    if (getenv("BT2_STORY_LOG") != NULL) {
 +        fprintf(stderr, "bt2 story: %s %d, %d\n", what, a, b);
 +    }
++}
++
++/* BT2_STORY_TEST=win|lose (testing): ten seconds into the fight one side is knocked out. */
++int Port_Bt2Test(void) {
++    const char *e = getenv("BT2_STORY_TEST");
++    return e == NULL ? 0 : e[0] == 'w' ? 1 : 2;
 +}
 diff --git a/port/src/plat_stub.c b/port/src/plat_stub.c
 index c69844b..ac5cc15 100644
@@ -182,12 +214,284 @@ index d9b2392..038997e 100644
      if (anim >= BOBJ_ANIM_MAX) {
          ret = (tbl + anim)[0x2A]; /* mdl->anims[anim]: runs on into modelAnims[] and the tables behind it */
          *size = 1;
+diff --git a/src/battle/bt2_menu.c b/src/battle/bt2_menu.c
+new file mode 100644
+index 0000000..1eb922a
+--- /dev/null
++++ b/src/battle/bt2_menu.c
+@@ -0,0 +1,266 @@
++#include "common.h"
++#include "menu/menu_n.h"
++#include "sys/pad.h"
++
++/*
++ * BT2's own menu screens, read from the user's disc (tools/menus.py): the tower (Ultimate Battle Z) and the story menu.
++ * A screen file is a pack of parts: menu movies (converted to this game's version), picture files and tables. Which
++ * picture goes into which slot of a movie is BT2's own order (its menu program, 0x3F5F00 for the course select).
++ */
++#define BT2_MENU_FILE(menu, screen) (0xD48 + 107000 + 100 * (menu) + (screen))
++#define MOVIES 4
++#define SLOTS 48
++
++typedef struct Bt2Slot { s8 movie, slot, part, image; } Bt2Slot;
++
++static struct {
++    u8 *res;
++    MFlash movie[MOVIES];
++    u8 *tex[MOVIES][SLOTS];
++    s32 count;
++} sScr;
++
++static u8 *part_tex(s32 part, s32 image) {
++    MTexRes *res = (MTexRes *)MPACK_AT(sScr.res, part + 1);
++    Res_RelocateOffsets(&res, res, res);
++    return (u8 *)MTEX(res, image);
++}
++
++static void open_screen(s32 menu, s32 screen, const s8 *movies, s32 count, const Bt2Slot *slots, s32 slotCount) {
++    s32 i;
++    memset(&sScr, 0, sizeof(sScr));
++    sScr.res = File_LoadSync(BT2_MENU_FILE(menu, screen), NULL, 0);
++    for (i = 0; i < slotCount; i++) { sScr.tex[slots[i].movie][slots[i].slot] = part_tex(slots[i].part, slots[i].image); }
++    sScr.count = count;
++    for (i = 0; i < count; i++) {
++        Flash_Create(&sScr.movie[i], MPACK_AT(sScr.res, movies[i] + 1), (void *)sScr.tex[i]);
++        Flash_Play(&sScr.movie[i], 1);
++    }
++}
++
++static void close_screen(void) {
++    s32 i;
++    for (i = 0; i < sScr.count; i++) { Flash_Destroy(&sScr.movie[i]); }
++    Heap_Free(sScr.res);
++    memset(&sScr, 0, sizeof(sScr));
++}
++
++/* Course select: behind (part 7), the tower (24), before it (8), the plates (1). */
++static const s8 kCourseMovies[] = {7, 24, 8, 1};
++static const Bt2Slot kCourseSlots[] = {
++    {0, 0, 6, 0}, {2, 0, 6, 0},
++    {1, 0, 26, 0}, {1, 1, 25, 0}, {1, 14, 23, 0},
++    {3, 0, 10, 0}, {3, 1, 18, 0}, {3, 2, 11, 0}, {3, 3, 17, 0}, {3, 4, 16, 0}, {3, 5, 9, 0}, {3, 6, 2, 0}, {3, 8, 12, 0},
++    {3, 9, 10, 1}, {3, 10, 5, 0}, {3, 11, 13, 0}, {3, 12, 21, 0}, {3, 15, 3, 0}, {3, 16, 14, 0},
++};
++
++
++#define COURSES 15
++#define FACES_PART 27
++#define FACE_UNKNOWN 0x83
++#define SHOW 2      /* Flash_ClipSetFlags */
++#define REPEAT 0x200
++
++/* A course: BT2's own table (part 0), after the count. */
++typedef struct Bt2Course { s32 unlock, unk4, battles, rule, rest[10]; } Bt2Course;
++
++static struct {
++    Bt2Course *course;
++    s32 (*foes)[20];     /* part 22: ten opponents, then the second ones of paired fights */
++    s32 (*bigDigit)[5];   /* parts 19 and 15: where each digit is in its picture */
++    s32 (*smallDigit)[5];
++    s32 open[COURSES], opened;
++    s32 cursor, level, focus, floor;
++    f32 cloud[2];
++    MTextBox text[2];
++} sSel;
++
++static void uv(MFlash *f, char *parent, char *name, s32 x0, s32 y0, s32 x1, s32 y1) {
++    MFlashRef ref;
++    MFlashUv r;
++    Flash_FindLabel(f, parent, name, &ref);
++    r.x0 = x0; r.y0 = y0; r.x1 = x1; r.y1 = y1; r.unk10 = 0;
++    Flash_ClipSetUv(f, &ref, &r);
++}
++
++static void picture(MFlash *f, char *name, s32 n) {
++    MFlashRef ref;
++    Flash_FindLabel(f, NULL, name, &ref);
++    Flash_ClipSetTex(f, &ref, n);
++}
++
++static void show(MFlash *f, char *name, s32 on) {
++    MFlashRef ref;
++    Flash_FindLabel(f, NULL, name, &ref);
++    Flash_ClipSetFlags(f, &ref, SHOW, on);
++}
++
++static void digit(MFlash *f, char *name, s32 (*table)[5], s32 n) { uv(f, NULL, name, table[n][0], table[n][1], table[n][2], table[n][3]); }
++
++/* Which courses are open is BT2's rule: each kind asks for the courses in its mask to be cleared. */
++static s32 is_open(s32 kind, u32 cleared) {
++    static const u16 need[] = {0, 1, 6, 8, 0x30, 0x180, 0x600, 0x800, 0x1000, 0x3FFF};
++    return kind >= 0 && kind < 10 && (cleared & need[kind]) == need[kind];
++}
++
++/* The tower's stories: cap, walls and base by the floor's number, as BT2 chooses them. */
++static s32 wall(s32 floor, s32 battles) {
++    if (floor == battles) { return 3; }
++    if (floor > battles) { return 4; }
++    if (floor < 0) { return 2; }
++    if (floor == 0) { return battles & 1 ? 0 : 1; }
++    return (floor ^ battles) & 1 ? ((battles & 1) ? 6 : 5) : ((battles & 1) ? 5 : 6);
++}
++
++static void face(s32 slot, s32 n) {
++    u8 *pack = MPACK_AT(sScr.res, FACES_PART + 1);
++    MTexRes *res = (MTexRes *)MPACK_AT(pack, n + 1);
++    sScr.tex[1][slot] = (u8 *)MTEX(res, 0);
++}
++
++static void draw_tower(Bt2Course *c, s32 id, u32 cleared) {
++    static const s8 one[3] = {2, 5, 8}, two[3] = {3, 6, 9};
++    MFlash *f = &sScr.movie[1];
++    char name[32];
++    s32 i, n, pair = c->rule == 2 || c->rule == 4, known, floor;
++    for (i = 0; i < 3; i++) {
++        floor = sSel.floor + i;
++        sprintf(name, "mc_tower_%d", i + 1);
++        picture(f, name, wall(floor, c->battles));
++        n = floor < c->battles;
++        sprintf(name, "mc_charaplate_%d", i + 1);
++        show(f, name, n);
++        picture(f, name, floor < 0 ? 8 : pair ? 6 : 7);
++        sprintf(name, "mc_rank_number%d2", i + 1);
++        show(f, name, n && floor >= 0);
++        uv(f, NULL, name, (floor + 1) % 5 * 16, (floor + 1) / 5 * 32, (floor + 1) % 5 * 16 + 16, (floor + 1) / 5 * 32 + 32);
++        sScr.tex[1][one[i]] = sScr.tex[1][two[i]] = sScr.tex[1][two[i] + 1] = NULL;
++        if (!n || floor < 0) { continue; }
++        known = c->rule == 1 || (cleared >> id & 1) || floor == c->battles - 1;
++        if (pair) {
++            face(two[i], known ? sSel.foes[id][floor] : FACE_UNKNOWN);
++            face(two[i] + 1, known ? sSel.foes[id][floor + 10] : FACE_UNKNOWN);
++        } else {
++            face(one[i], known ? sSel.foes[id][floor] : FACE_UNKNOWN);
++        }
++    }
++    picture(f, "mc_tower_4", wall(sSel.floor + 3, c->battles));
++    picture(f, "mc_tower_5", wall(sSel.floor + 4, c->battles));
++    show(f, "mc_charaplate_4", 0);
++    show(f, "mc_rank_number42", 0);
++}
++
++static void draw_clouds(void) {
++    static const f32 speed[2] = {-0.2f, -0.5f};
++    static char *name[2] = {"mc_cloud_2", "mc_cloud_1"};
++    MFlashRef ref;
++    s32 i, x;
++    for (i = 0; i < 2; i++) {
++        MFlash *f = &sScr.movie[i * 2];
++        sSel.cloud[i] += speed[i];
++        if (sSel.cloud[i] <= -512.0f) { sSel.cloud[i] += 512.0f; }
++        x = 512 + (s32)sSel.cloud[i];
++        Flash_FindLabel(f, NULL, name[i], &ref);
++        Flash_ClipSetTex(f, &ref, i ^ 1);
++        Flash_ClipSetFlags(f, &ref, REPEAT, 1);
++        uv(f, NULL, name[i], x, 0, x + 512, 256);
++    }
++}
++
++static void draw_course(u32 cleared) {
++    MFlash *f = &sScr.movie[3];
++    MFlashRef ref;
++    char name[32];
++    s32 id = sSel.open[sSel.cursor], i;
++    Bt2Course *c = &sSel.course[id];
++    Flash_FindLabel(f, NULL, "mc_dummy_text_1", &ref);
++    TextBox_AttachLine(f, &ref, 4, 4, id + 0x2E, &sSel.text[0]);
++    Flash_FindLabel(f, NULL, "mc_dummy_text_2", &ref);
++    TextBox_AttachLine(f, &ref, 4, 4, id + 0x3D, &sSel.text[1]);
++    uv(f, NULL, "mc_menu_level", 0, 32, 512, 64);
++    picture(f, "mc_couse_name", id / 8);
++    uv(f, NULL, "mc_couse_name", id % 8 / 4 * 256, id % 4 * 64, id % 8 / 4 * 256 + 256, id % 4 * 64 + 64);
++    uv(f, NULL, "mc_all_battle_text", 0, c->battles * 32 - 32, 256, c->battles * 32);
++    digit(f, "mc_couse_number1", sSel.bigDigit, (id + 1) % 10);
++    digit(f, "mc_couse_number0", sSel.bigDigit, (id + 1) / 10);
++    for (i = 1; i <= 7; i++) { /* (best points: once the tower's own save exists) */
++        sprintf(name, "mc_score_number%d", i);
++        show(f, name, 0);
++    }
++    show(f, "mc_clearmark", cleared >> id & 1);
++    show(f, "mc_new_icon", !(cleared >> id & 1));
++    for (i = 0; i < 3; i++) {
++        sprintf(name, "mc_level_box_%d", i + 1);
++        uv(f, NULL, name, i * 64, 0, i * 64 + 64, 64);
++        picture(f, name, i == sSel.level);
++    }
++    uv(f, NULL, "mc_yazirushi_course_r", 16, 0, 32, 32);
++    uv(f, NULL, "mc_yazirushi_level_r", 16, 0, 32, 32);
++    show(f, "mc_yazirushi_course", sSel.focus == 0);
++    show(f, "mc_yazirushi_level", sSel.focus == 1);
++    draw_tower(c, id, cleared);
++}
++
++static s32 step(s32 v, s32 by, s32 n) { return (v + by + n) % n; }
++
++/* BT2's course select. Returns the course (and *level), or -1 for back. `frames` > 0 ends it then (testing);
++   `cleared` has a bit for each course cleared. */
++s32 Bt2Tower_Select(u32 cleared, s32 *level, s32 frames) {
++    MTexRes *bg, *res;
++    u8 *faces;
++    s32 n = 0, i, press, by, result = -2;
++    open_screen(0, 0, kCourseMovies, 4, kCourseSlots, sizeof(kCourseSlots) / sizeof(kCourseSlots[0]));
++    memset(&sSel, 0, sizeof(sSel));
++    bg = (MTexRes *)MPACK_AT(sScr.res, 5);
++    Res_RelocateOffsets(&bg, bg, bg);
++    faces = MPACK_AT(sScr.res, FACES_PART + 1);
++    for (i = 0; i < 134; i++) {
++        res = (MTexRes *)MPACK_AT(faces, i + 1);
++        Res_RelocateOffsets(&res, res, res);
++    }
++    sSel.course = (Bt2Course *)(MPACK_AT(sScr.res, 1) + 4);
++    sSel.foes = (s32 (*)[20])(MPACK_AT(sScr.res, 23) + 4);
++    sSel.bigDigit = (s32 (*)[5])MPACK_AT(sScr.res, 20);
++    sSel.smallDigit = (s32 (*)[5])MPACK_AT(sScr.res, 16);
++    for (i = 0; i < COURSES; i++) { if (is_open(sSel.course[i].unlock, cleared)) { sSel.open[sSel.opened++] = i; } }
++    sSel.floor = sSel.course[sSel.open[0]].battles - 2;
++    for (i = 0; i < 2; i++) { TextBox_Init(&sSel.text[i], MPACK_AT(sScr.res, 21), 0); }
++    ColorFade_StartIn(0, 0, 0, 0x14);
++    while (result == -2) {
++        Gfx_BeginFrame();
++        Pad_Update();
++        Snd_Update();
++        ColorFade_Update();
++        press = gPad[0].gamePressed;
++        if (frames != 0) { press = n % 60 == 59 ? 2 : 0; } /* (testing: the next course every second) */
++        by = press & 1 ? -1 : press & 2 ? 1 : 0;
++        if (press & 0xC) { sSel.focus ^= 1; }
++        if (by != 0 && sSel.focus == 0) {
++            sSel.cursor = step(sSel.cursor, by, sSel.opened);
++            sSel.floor = sSel.course[sSel.open[sSel.cursor]].battles - 2;
++        } else if (by != 0) {
++            sSel.level = step(sSel.level, by, 3);
++        }
++        if (press & 0x200) { result = sSel.open[sSel.cursor]; }
++        if ((press & 0x400) || (frames != 0 && n >= frames)) { result = -1; }
++        for (i = 0; i < sScr.count; i++) { Flash_Advance(&sScr.movie[i]); }
++        draw_clouds();
++        draw_course(cleared);
++        Sprite_DrawPicture(bg, 0, 0, 0x80);
++        for (i = 0; i < sScr.count; i++) { Flash_Draw(&sScr.movie[i]); }
++        ColorFade_Draw();
++        Gfx_EndFrame(1);
++        Dma_Flush();
++        File_Stub264D90();
++        n++;
++    }
++    *level = sSel.level;
++    close_screen();
++    return result;
++}
++
++/* Testing: the course select with every course open and all but the last one cleared. */
++void Bt2Tower_Show(s32 frames) {
++    s32 level;
++    Bt2Tower_Select(0x3FFF, &level, frames);
++}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..24de4ff
+index 0000000..71e0274
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,459 @@
+@@ -0,0 +1,604 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -225,6 +529,8 @@ index 0000000..24de4ff
 +extern void *File_Request(s32 id, void *buf);
 +extern void Heap_Free(void *p);
 +extern s32 Port_Bt2Button(void); /* port/src/plat_story.c: cross pressed on pad 1 */
++extern s32 Port_Bt2Test(void);   /* testing: 1 = win the fight, 2 = lose it */
++extern void BtlCtrl_LowerHp(s32 side, s32 member, f32 percent);
 +extern void Port_Bt2Log(const char *what, int a, int b);
 +
 +/* BT2's fighter -> this game's (matched by model and animation data, OUTLINE.md) */
@@ -266,6 +572,9 @@ index 0000000..24de4ff
 +
 +static struct {
 +    s32 active, started, line, count;
++    s32 shown[2];            /* the scene has shown or hidden this one, or it has been placed */
++    s32 fight, map;          /* the scene file sets up a fight; its map file (command 4002) */
++    s32 enemy;               /* side 1's fighter, the same way as the next */
 +    s32 player;              /* side 0's fighter as BT2's file number (command 4001, slot 0) */
 +    Bt2Line lines[BT2_LINE_MAX];
 +    u32 *moves[2];           /* each fighter's BT2 scene animations: a count, offsets, the animations */
@@ -274,9 +583,32 @@ index 0000000..24de4ff
 +    s32 playSize[2][2];
 +    s32 firstMove[2], firstLoop[2];
 +} sStory;
-+static GscCommand sTable[48];
++
++/* The story part being played: its before-fight scene, the fight and the after-fight scene (kept between battles). */
++enum { PART_NONE, PART_FIGHT, PART_AFTER, PART_RESULT };
++static struct {
++    s32 state, scene;        /* scene = BT2's file number of the before-fight scene; the after-fight one is the next */
++    s32 money, rule, bgm, stage;
++} sPart;
++
++#define RULE_TIME_WINS 1 /* lasting until the time is over wins the fight */
++#define RULE_LOSS_GOES_ON 3 /* a lost fight carries the story on as well */
 +
 +#define BEGIN(p) ((p) == GSC_PHASE_BEGIN || (p) == GSC_PHASE_BEGIN_ABORT)
++static s32 Cmd_Map(s32 phase, void *w) {
++    if (BEGIN(phase)) { sStory.map = Gsc_GetInt(); }
++    return 1;
++}
++
++/* BT2's map file -> stage number, the same in both games (from the fights that use each map). */
++static s32 map_stage(s32 map) {
++    static const s8 kStage[] = {9, 9, 9, 9, 9, 12, -1, -1, 0, 1, 10, 11, 14, 4, 6, 5, 8, 7, 14}; /* 2467..2485 */
++    if (map >= 2498 && map <= 2507) { return 2; }
++    if (map >= 2467 && map <= 2485 && kStage[map - 2467] >= 0) { return kStage[map - 2467]; }
++    return sPart.stage;
++}
++static GscCommand sTable[48];
++
 +#define SIDE(who) ((who) & 1)
 +
 +s32 Bt2Story_IsScript(s32 file) { return file >= BT2_FILE(0) && file < BT2_FILE(13234); }
@@ -298,6 +630,7 @@ index 0000000..24de4ff
 +        who = Gsc_GetInt();
 +        model = Gsc_GetInt();
 +        if (who == 0) { sStory.player = model; }
++        if (who == 1) { sStory.enemy = model; }
 +        if ((who == 0 || who == 1) && sStory.moves[who] == NULL) {
 +            sStory.moves[who] = File_Request(BT2_FILE(Gsc_GetInt()), NULL);
 +        }
@@ -378,13 +711,20 @@ index 0000000..24de4ff
 +
 +/* -e stage music time rule members -i zeni item item -c file ? ? (level, seven items) x 3 difficulties */
 +static s32 Cmd_Fight(s32 phase, void *w) {
-+    s32 stage, bgm, time, i, n;
++    s32 stage, bgm, time, i, n, rule;
 +    s32 file[5], level[5];
 +    if (!BEGIN(phase)) { return 1; }
 +    Gsc_FindOption('e');
 +    stage = Gsc_GetInt();
 +    bgm = Gsc_GetInt();
 +    time = Gsc_GetInt();
++    rule = Gsc_GetInt();
++    Gsc_FindOption('i'); /* the money; the two items behind it are BT2's and are not given (OUTLINE.md) */
++    sPart.money = Gsc_GetInt();
++    sPart.rule = rule;
++    sPart.bgm = bgm % 24;
++    sPart.stage = stage;
++    sStory.fight = 1;
 +    for (n = 0; n < 5 && Gsc_FindOptionN('c', n); n++) {
 +        file[n] = Gsc_GetInt();
 +        Gsc_GetInt(); Gsc_GetInt();
@@ -410,6 +750,11 @@ index 0000000..24de4ff
 +        rot.x = DEG2RAD(Gsc_GetFloat()); rot.y = DEG2RAD(Gsc_GetFloat()); rot.z = DEG2RAD(Gsc_GetFloat()); rot.w = 1.0f;
 +        BtlFacade_SetCharPos(SIDE(who), &pos);
 +        BtlFacade_SetCharRot(SIDE(who), &rot);
++        if (!sStory.shown[who]) { /* BT2's characters are there from the start, this game's are hidden until they move */
++            sStory.shown[who] = 1;
++            BtlFacade_ClearCtrl100(SIDE(who));
++            play_move(SIDE(who), sStory.firstMove[who], sStory.firstLoop[who]); /* (one started before the scene does not last) */
++        }
 +    }
 +    return 1;
 +}
@@ -419,6 +764,7 @@ index 0000000..24de4ff
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        if (who < 0 || who > 1) { return 1; }
++        sStory.shown[who] = 1;
 +        if (Gsc_GetInt()) { BtlFacade_ClearCtrl100(SIDE(who)); } else { BtlFacade_SetCtrl100(SIDE(who)); }
 +    }
 +    return 1;
@@ -518,31 +864,52 @@ index 0000000..24de4ff
 +    }
 +}
 +
++/* The picture stays black after the last fade of an after-fight scene, until the results. */
++static s32 sBlack;
++s32 Bt2Story_Black(void) { s32 b = sBlack; sBlack = 0; return b; } /* (asked once: the next battle fades as usual) */
++
++static s32 Cmd_FadeOut(s32 phase, void *w) {
++    if (phase == GSC_PHASE_END && !sStory.fight && *(s32 *)w == 0) {
++        sBlack = 1;
++        return 0;
++    }
++    return BtlScriptCmd_FadeOut(phase, w);
++}
++
++static s32 Cmd_FadeIn(s32 phase, void *w) {
++    if (phase == GSC_PHASE_BEGIN || phase == GSC_PHASE_BEGIN_ABORT) { sBlack = 0; }
++    return BtlScriptCmd_FadeIn(phase, w);
++}
++
++static s32 sReadFrames; /* the least time the line on screen stays: a second and a half and 15 letters a second */
++
 +static s32 Cmd_Say(s32 phase, void *w) {
 +    s32 *work = w, voice;
 +    if (phase == GSC_PHASE_BEGIN) {
 +        work[0] = sStory.line++;
-+        work[1] = 300; /* one second after the voice (300 units a second), then on by itself: BT2 waits for a button */
++        work[1] = 450; /* a second and a half after the voice (300 units a second), then on by itself: BT2 waits for a button */
 +        work[2] = 0;
 +        wrap_text((u16 *)BtlScript_GetText(work[0])); /* (the file is still loading when the scene is set up) */
 +        BtlScript_SetText(0, work[0]);
-+        voice = work[0] < sStory.count ? sStory.lines[work[0]].voice : -1;
-+        if (voice >= 0) {
-+            Voice_PlayDefault(0, BT2_FILE(voice) + (BtlScript_GetVoiceFile(0) >= 0x47E0 ? BT2_VOICE_EN : 0));
-+        } else {
++        {
 +            u16 *t = (u16 *)BtlScript_GetText(work[0]);
 +            s32 len = 0;
 +            while (t[len] != 0) { len++; }
-+            work[1] = 600 + len * 20; /* no voice: two seconds and 15 letters a second to read it */
++            sReadFrames = 45 + len * 2;
++        }
++        voice = work[0] < sStory.count ? sStory.lines[work[0]].voice : -1;
++        if (voice >= 0) {
++            Voice_PlayDefault(0, BT2_FILE(voice) + (BtlScript_GetVoiceFile(0) >= 0x47E0 ? BT2_VOICE_EN : 0));
 +        }
 +        Port_Bt2Log("line, voice", work[0], voice);
++        Port_Bt2Log("line, least frames", work[0], sReadFrames);
 +        return 0;
 +    }
 +    if (phase == GSC_PHASE_UPDATE) {
 +        if (++work[2] > 5 && Port_Bt2Button()) { return 1; }
 +        move_mouth(work[0], !Voice_IsStopped(0));
 +        if (Voice_IsStopped(0)) { work[1] -= 10; }
-+        return work[1] <= 0;
++        return work[1] <= 0 && work[2] >= sReadFrames;
 +    }
 +    if (phase == GSC_PHASE_END || phase == GSC_PHASE_BEGIN_ABORT) {
 +        move_mouth(work[0], 0);
@@ -561,12 +928,14 @@ index 0000000..24de4ff
 +
 +/* Before a battle is loaded: BT2's commands instead of this game's when the battle's script is a BT2 scene. */
 +s32 Bt2Story_Begin(s32 script) {
-+    static const s16 kNop[] = {1005, 1006, 1007, 1009, 4002, 4003, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
++    static const s16 kNop[] = {1005, 1006, 1007, 1009, 4003, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
 +                               10009, 10010, 11001, 12001, 12002, 12005, 13001, 13007, 15001, 16002};
 +    s32 i;
 +    sStory.active = script >= 0 && Bt2Story_IsScript(script + 0x1FF);
 +    if (!sStory.active) { return 0; }
-+    sStory.started = sStory.line = sStory.count = sStory.player = 0;
++    sStory.started = sStory.line = sStory.count = sStory.fight = 0;
++    sStory.player = sStory.enemy = sStory.map = -1;
++    sBlack = 0;
 +    for (i = 0; i < 2; i++) {
 +        sStory.moves[i] = NULL;
 +        sStory.play[i][0] = sStory.play[i][1] = NULL;
@@ -578,13 +947,14 @@ index 0000000..24de4ff
 +    add(1, Cmd_Wait);
 +    add(1010, Cmd_Fight);
 +    add(4001, Cmd_LoadChara);
++    add(4002, Cmd_Map);
 +    add(4004, Cmd_LoadText);
 +    add(8002, Cmd_Setup);
 +    add(8003, Cmd_Show);
 +    add(8010, Cmd_Place);
 +    add(9001, Cmd_Move);
-+    add(10004, (GscHandler)BtlScriptCmd_FadeIn);
-+    add(10006, (GscHandler)BtlScriptCmd_FadeOut);
++    add(10004, (GscHandler)Cmd_FadeIn);
++    add(10006, (GscHandler)Cmd_FadeOut);
 +    add(12004, Cmd_Camera);
 +    add(12008, Cmd_Shake);
 +    add(13002, Cmd_Lines);
@@ -600,6 +970,15 @@ index 0000000..24de4ff
 +    s32 i;
 +    if (!sStory.active) { return; }
 +    Gsc_RunAction(script, 1001);
++    if (!sStory.fight) { /* an after-fight scene: only its two characters and its stage */
++        Battle_ClearWork();
++        BattleSetup_SetRule(0, 1, sPart.bgm, 0, 3, map_stage(sStory.map), 0);
++        BattleSetup_SetSide(0, 0, 0, 1, 0, 0, 0, 0);
++        BattleSetup_SetSide(1, 2, 0, 1, 0, 0, 0, 0);
++        set_member(0, 0, sStory.player >= 0 ? sStory.player : BT2_CHARA_FIRST, 0);
++        set_member(1, 0, sStory.enemy >= 0 ? sStory.enemy : BT2_CHARA_FIRST, 0);
++        Port_Bt2Log("after-fight scene: stage, map", map_stage(sStory.map), sStory.map);
++    }
 +    for (i = 0; i < 2; i++) { /* the text windows as this game's own story scripts set them */
 +        win = (BtlScriptCmdWindow *)BtlScript_GetWindow(i);
 +        *win = *Font_GetStyle();
@@ -619,6 +998,7 @@ index 0000000..24de4ff
 +    if (!sStory.active) { return; }
 +    sStory.started = 0;
 +    sStory.line = 0;
++    sStory.shown[0] = sStory.shown[1] = 0;
 +    for (i = 0; i < 2; i++) { play_move(i, sStory.firstMove[i], sStory.firstLoop[i]); }
 +}
 +
@@ -632,8 +1012,76 @@ index 0000000..24de4ff
 +    sStory.active = 0;
 +}
 +
++/* btl_seq.c: in the fight of a story part this game's own win check applies (its story scripts do without). */
++s32 Bt2Story_Fighting(void) { return sStory.active && sStory.started && sStory.fight; }
++/* The time is over and that wins this fight. */
++s32 Bt2Story_TimeWins(void) { return Bt2Story_Fighting() && sPart.rule == RULE_TIME_WINS; }
++/* A scene without a fight is over: the battle ends. */
++s32 Bt2Story_SceneOver(void) { return sStory.active && !sStory.fight && sStory.started; }
++/* START during a scene: its commands are ended one after the other (their abort phases). */
++s32 Bt2Story_Skip(void) {
++    if (!sStory.active || sStory.started) { return 0; }
++    Gsc_AbortTask(Battle_GetEventWork()->unk4);
++    return 1;
++}
++
++/* menu_c_c.c: the result screen is that of a part of BT2's story: money and nothing else. -1 = it is not. */
++s32 Bt2Story_Money(void) { return sPart.state == PART_RESULT ? sPart.money : -1; }
++
++extern s32 HistResult_Run(s32 section);
++typedef struct Bt2Progress { s32 unk0, baseFile; } Bt2Progress; /* the head of include/menu/menu_c.h's HistProgress */
++extern Bt2Progress *gProgress;
++extern void *gMenuArc2;
++extern void *File_LoadSync(s32 id, void *buf, s32 arg);
++
++static void start_scene(s32 scene) {
++    Battle_ClearWork();
++    BattleSetup_SetScript(BT2_FILE(scene) - 0x1FF);
++}
++
++static void show_result(s32 won) {
++    sPart.state = PART_RESULT;
++    BattleResult_Set(won ? 1 : 2, 1);
++    if (gMenuArc2 == NULL) { gMenuArc2 = File_LoadSync(gProgress->baseFile + 0xC, NULL, 0); }
++    Port_Bt2Log("result: won, money", won, sPart.money);
++    HistResult_Run(3);
++    Heap_Free(gMenuArc2);
++    gMenuArc2 = NULL;
++    sPart.state = PART_NONE;
++}
++
++/* Starts a part with its before-fight scene. */
++void Bt2Story_StartPart(s32 scene) {
++    sPart.state = PART_FIGHT;
++    sPart.scene = scene;
++    start_scene(scene);
++}
++
++/* A battle has ended: 1 = the next battle of the part is set up, 0 = the part is over (after its result screen). */
++s32 Bt2Story_Next(void) {
++    s32 flags = BattleResult_GetFlags();
++    if (sPart.state == PART_FIGHT) {
++        Port_Bt2Log("fight over: result", flags, sPart.rule);
++        if (flags & 8) { sPart.state = PART_NONE; return 0; } /* left through the pause menu */
++        if ((flags & 1) || sPart.rule == RULE_LOSS_GOES_ON) {
++            sPart.state = PART_AFTER;
++            start_scene(sPart.scene + 1);
++            return 1;
++        }
++        show_result(0);
++    } else if (sPart.state == PART_AFTER) {
++        show_result(1);
++    }
++    return 0;
++}
++
 +/* Every unpaused frame: once the scene's main action is over, the fight starts. */
 +void Bt2Story_Update(s32 task) {
++    static s32 frames;
++    s32 i, side;
++    if (Bt2Story_Fighting() && (side = 2 - Port_Bt2Test()) < 2 && ++frames == 300) {
++        for (i = 0; i < 5; i++) { BtlCtrl_LowerHp(side, i, 0.0f); }
++    }
 +    if (!sStory.active || sStory.started || Gsc_IsTaskAlive(task)) { return; }
 +    sStory.started = 1;
 +    BtlFacade_ClearCtrl100(0);
@@ -641,9 +1089,178 @@ index 0000000..24de4ff
 +    BtlFacade_StopCharMotion(0);
 +    BtlFacade_StopCharMotion(1);
 +    BtlFacade_ShakeCamera(0.0f);
++    if (!sStory.fight) { return; } /* the picture stays as the scene left it: Bt2Story_SceneOver ends the battle */
 +    BtlFacade_BeginWait();
 +    BtlFacade_CallSeqExtra();
 +    BtlFacade_ClearFixedCamera();
 +    Port_Bt2Log("scene over, the fight starts", sStory.line, 0);
 +}
 +#endif
+diff --git a/src/battle/btl_seq.c b/src/battle/btl_seq.c
+index 3c2b2a4..d028060 100644
+--- a/src/battle/btl_seq.c
++++ b/src/battle/btl_seq.c
+@@ -577,6 +577,14 @@ extern void HudNotice_Show(s32 id);          /* HUD announcement */
+ extern s32 BtlCharApi_AnyHasFlag128(void);             /* any character has flag 0x128 */
+ extern s32 BtlCharApi_HasMemberUnk70(s32 side);
+ extern s32 BtlCtrl_TestFlag7(s32 side);         /* character flag 7 */
++#ifdef PORT
++extern s32 Bt2Story_Fighting(void); /* src/battle/bt2_story.c */
++extern s32 Bt2Story_TimeWins(void);
++extern s32 Bt2Story_SceneOver(void);
++extern s32 Bt2Story_Skip(void);
++extern s32 Bt2Story_Black(void);
++extern s32 Fade_IsDone(s32 idx);
++#endif
+ extern s32 BtlCtrl_IsTeamDead(s32 side);         /* every character of the side has no health */
+ extern s32 BtlPause_GetPadCount(void);
+ extern void BtlPause_SetPad(s32 pad);
+@@ -928,6 +936,11 @@ s32 BtlSeqIntroTalk_Update(BtlSeqTalkCtx *ctx) {
+     case 4:
+         return 2;
+     case 99:
++#ifdef PORT
++        if (Bt2Story_SceneOver()) {
++            return 6;
++        }
++#endif
+         if (ctx->skip) {
+             ScrXfade_RequestCapture();
+             ScrXfade_Start(1, 1.0f);
+@@ -937,6 +950,11 @@ s32 BtlSeqIntroTalk_Update(BtlSeqTalkCtx *ctx) {
+     }
+     if (ctx->poll != NULL) {
+         if (ctx->poll()) {
++#ifdef PORT
++            if (Bt2Story_Skip()) {
++                return 1; /* (the scene ends by itself, then the fight or the battle's end follows) */
++            }
++#endif
+             if (ctx->step != 4) {
+                 ScrXfade_RequestCapture();
+                 ScrXfade_Start(1, 1.0f);
+@@ -1263,9 +1281,20 @@ s32 BtlSeq_CheckBattleEnd(void) {
+         return 0;
+     }
+     timeUp = BtlSeq_TickClocksExt();
++#ifdef PORT
++    if (Battle_GetMode() == 1 && !Bt2Story_Fighting()) { /* (a fight of BT2's story is decided as any other) */
++        return 0;
++    }
++    if (timeUp && Bt2Story_TimeWins()) {
++        result->winner = BTL_RESULT_WIN_P1;
++        result->reason = BTL_REASON_TIME_UP;
++        return 1;
++    }
++#else
+     if (Battle_GetMode() == 1) {
+         return 0;
+     }
++#endif
+     if (timeUp) {
+         result->reason = BTL_REASON_TIME_UP;
+         BtlSeq_JudgeByHealth(result);
+@@ -1449,6 +1478,13 @@ s32 BtlSeq_IsModeZero(void) {
+ /* State 6 enter: mode 0 with a finished battle opens the result menu (step 0); otherwise starts the 1.2 s fade out (step 1). */
+ s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
+     Battle_GetWork()->flags |= BATTLE_FLAG_DEMO;
++#ifdef PORT
++    if (Bt2Story_Black()) { /* (the scene has faded out itself: no second fade) */
++        Ramp_Start(&ctx->timer, Fade_IsDone(0) ? 0.1f : 1.2f, 0.0f, 1.0f);
++        ctx->step = 1;
++        return 1;
++    }
++#endif
+     if (BattleResult_IsAborted()) {
+         Fade_Start(0, 0, 1.0f);
+         Ramp_Start(&ctx->timer, 1.2f, 0.0f, 1.0f);
+@@ -1530,6 +1566,11 @@ s32 BtlSeqFinish_PreUpdate(BtlSeqWaitCtx *ctx) {
+ /* State 4 update: when the wait ends goes to the winner scene (5) if a side won and the mode is not 8, else to 6. */
+ s32 BtlSeqFinish_Update(BtlSeqWaitCtx *ctx) {
+     if (Ramp_Step(&ctx->timer)) {
++#ifdef PORT
++        if (Bt2Story_Fighting()) { /* (the part's own after-fight scene follows, not the winner's line) */
++            return 6;
++        }
++#endif
+         if (Battle_GetMode() != 8 && BattleResult_HasWinner()) {
+             return 5;
+         }
+diff --git a/src/menu/menu_c_c.c b/src/menu/menu_c_c.c
+index f98e31d..82fc551 100644
+--- a/src/menu/menu_c_c.c
++++ b/src/menu/menu_c_c.c
+@@ -57,6 +57,12 @@ void HistResult_SplitEpisode(s32 id, s32 *menu, s32 *item) {
+ /* Lists what the won battle gives (gProgress->reward, filled when the battle was set up) and writes it to the
+    save: items, characters, stages, newly listed sub menus and episodes, and the dragon ball the battle result
+    reports (BattleResult.unk44, 1-based). The points are doubled while item 0x88 is owned. */
++#ifdef PORT
++extern s32 Bt2Story_Money(void); /* src/battle/bt2_story.c */
++#define HR_STEP (Bt2Story_Money() >= 0 ? Bt2Story_Money() / 90 + 1 : 0x21) /* BT2 pays more: counted in three seconds */
++#else
++#define HR_STEP 0x21
++#endif
+ void HistResult_BuildRewards(void) {
+     s32 unlock[3];
+     s32 menu;
+@@ -69,6 +75,12 @@ void HistResult_BuildRewards(void) {
+ 
+     memset(gHistResult->reward, 0, 0x88);
+     gHistResult->rewardCount = 0;
++#ifdef PORT
++    if (Bt2Story_Money() >= 0) { /* a part of BT2's story: money only */
++        gHistResult->pointsTotal = Bt2Story_Money();
++        return;
++    }
++#endif
+ #ifdef PORT
+     /* PC build: the loop below looks through all of unlock[] for the sub menu before it has set the later entries
+        (an original bug: it reads what happens to be on the stack). On the console that is never the sub menu's
+@@ -182,6 +194,9 @@ void HistResult_Init(s32 section) {
+     gHistResult->fileRes = Sprite_Unpack(gHistResult->file, NULL, NULL);
+     if (flags & 1) {
+         bg = Rand_Range(3);
++#ifdef PORT
++        if (Bt2Story_Money() < 0) /* (no episode of this game's story is cleared by BT2's) */
++#endif
+         MSAVE->slot[gProgress->subMenu].val[1] |= (s32)(1U << gProgress->subMenuItem);
+     } else {
+         bg = 3;
+@@ -327,6 +342,11 @@ void HistResult_Draw(void) {
+     Flash_FindLabel(flash, NULL, "mc_battle_text", &ref);
+     Flash_ClipSetUv(flash, &ref, &uv);
+     Flash_ClipSetTex(flash, &ref, gProgress->subMenuItem / 4);
++#ifdef PORT
++    if (Bt2Story_Money() >= 0) {
++        Flash_ClipSetFlags(flash, &ref, 2, 0); /* (the title of an episode of this game's story) */
++    }
++#endif
+     for (i = 0; i < HISTRESULT_FLASH_NUM; i++) {
+         Flash_Draw(&gHistResult->flash[i]);
+     }
+@@ -400,7 +420,7 @@ void HistResult_UpdateState(void) {
+             gHistResult->state++;
+             Snd_PlaySe(1, 1);
+         } else {
+-            gHistResult->points += 0x21;
++            gHistResult->points += HR_STEP;
+             if (gHistResult->points >= gHistResult->pointsTotal) {
+                 gHistResult->points = gHistResult->pointsTotal;
+                 gHistResult->state++;
+@@ -413,13 +433,13 @@ void HistResult_UpdateState(void) {
+             gHistResult->points = 0;
+             gHistResult->state++;
+             Snd_PlaySe(1, 1);
+-        } else if (gHistResult->points <= 0x20) {
++        } else if (gHistResult->points < HR_STEP) {
+             Save_AddMoney(gHistResult->points);
+             gHistResult->points = 0;
+             gHistResult->state++;
+         } else {
+-            gHistResult->points -= 0x21;
+-            Save_AddMoney(0x21);
++            gHistResult->points -= HR_STEP;
++            Save_AddMoney(HR_STEP);
+         }
+         break;
+     case 3:
