@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from disc import Disc  # noqa: E402
 
 PORT = "https://github.com/z3xox/Tenkaichi3Decomp.git"
-COMMIT = "aec1f8af41c50c293d4b7daecdb0b8ba97ff512f"  # release 0.1.38, which the patches are made for
+COMMIT = "48d66c1f66fdcaf71428a06c9fa9eb036e994e2b"  # release 0.1.39.6, which the patches are made for
 IMAGE = "bt3-port-release:jammy"
 WINDOWS = os.name == "nt"
 TARGET = "win64" if WINDOWS else "clang64"

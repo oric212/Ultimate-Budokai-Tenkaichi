@@ -116,6 +116,8 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - BT2's story follows its own order of episodes and parts. Every part is open from the start and can be played in any
   order (asked for 2026-12-22); BT3's own story keeps its normal unlocking.
 - Not exact yet: the opponents' Z-items.
+- When a fighter of a team is beaten, the next one comes in by itself, on both sides (fixed 2026-12-23). BT3's own story leaves that to its
+  scripts, which BT2's fights do not have: the beaten fighter stayed down and the fight never ended.
 - Scenes show everybody BT2 shows, up to ten characters, all as plain models (`bt2_cast.c`) that leave when the fight starts; the
   two real fighters are hidden until then, because fight rules would push them off their places. Several may share one model
   (four Saibamen). Whoever the scene does not place stands on their numbered spot of BT2's stage file.
@@ -182,10 +184,14 @@ Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a. `build.py` fetche
   cut off what went over the limit, up to 3.4% of a stretch of BT2's song 1. It now mixes at half level and restores the volume at
   the output. This affects BT3's own music too, and the newest upstream code (checked 2026-12-22) still has it, so it is worth
   reporting to z3xox.
-- **Newer versions of the port:** both patches also fit 0.1.39.6 (checked 2026-12-23), so the port can be updated without redoing
-  them. With both, that version builds, and the two BT2 chapters tried there play through.
-- **Stutters in fights:** version 0.1.38 makes one upload buffer for every texture level and reads a texture pack's files inside the
-  frame. The port fixes both itself from 0.1.39 on, so there is no patch for it here; the way to get it is updating the port.
+- **Version of the port:** 0.1.39.6 since 2026-12-23 (0.1.38 before). It brings the port's own fixes for stutters in fights, so there is
+  no patch for that here. The port can now update itself, but only its own releases: our builds count as development builds and are
+  never offered an update, which would replace the merged game with the plain port.
+- **BT2's screens on a wide picture:** each part sits where BT2 has it on its 4:3 screen, at its true shape, on the side it belongs to (`Port_MenuMovie` and `bt2_part` in `gs_marker.c`, screens 60 to 70); messages are laid out again to the width of their band. With 4:3 they are as on the disc.
+- **Tower scores:** the best points of a course and level are saved after every won battle (`saves/bt2_progress.bin`), so a run lost later still counts.
+- **Pictures loaded again and again** (part of `0002-bt2-story.patch`): the port recognises a texture by the memory pages it lies in, and
+  the subtitle font shares its first page with palettes that change in nearly every frame. Each time it was loaded as a new texture, up
+  to 9 GB of graphics memory in one chapter, and the game crashed. The part of the page before a texture no longer counts.
 
 ## Risks
 

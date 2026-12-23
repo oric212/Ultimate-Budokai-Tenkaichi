@@ -1,5 +1,5 @@
 diff --git a/port/src/gs/snd_adx.c b/port/src/gs/snd_adx.c
-index aa9d0f0..20cc0ec 100644
+index bc83765..738df34 100644
 --- a/port/src/gs/snd_adx.c
 +++ b/port/src/gs/snd_adx.c
 @@ -217,6 +217,11 @@ static void adx_coefs(uint32_t highpass, uint32_t rate, int *c1, int *c2) {
@@ -34,7 +34,7 @@ index aa9d0f0..20cc0ec 100644
      }
      if (p->ma != NULL) {
          PortMa_SetVolume(p->ma, player_gain(p)); /* the same figure, on the miniaudio side */
-@@ -728,6 +733,15 @@ void ADXT_SetOutputMono(int flag) {
+@@ -731,6 +736,15 @@ void ADXT_SetOutputMono(int flag) {
      PortMa_SetMono(flag); /* taken over by a native stream the next time it starts */
  }
  
