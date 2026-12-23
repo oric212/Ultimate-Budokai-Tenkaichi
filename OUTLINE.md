@@ -56,8 +56,9 @@ left out, and their 41 optional fights become the extra battles list.
 7. **Main menu and one save.** First a short test: does BT2's menu file load in BT3's menu system? That decides between BT2's
    menu and the fallback.
 8. **Loading times:** measure, then load ahead during cutscenes and menus.
-9. **Online, 60 fps and HD textures:** check each with the BT2 content added. The base port has all three; its online play and
-   60 fps are experimental.
+9. **60 fps and HD textures:** check both with the BT2 content added. Online play is BT3's own: BT2's story and tower are single
+   player, and their changes to the fight code only apply in their battles. Two linked copies on one PC stayed in sync, with
+   added delay and with 10% of the packets lost.
 
 ## What the discs hold (compared 2026-12-22)
 
@@ -200,5 +201,5 @@ Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a. `build.py` fetche
 | BT2 cutscenes may depend on its map engine | Step 3 |
 | Story fights tuned for BT2 may be too easy or hard in BT3 | Step 5 |
 | BT2's menu may not load in BT3's menu system | Step 7's short test |
-| Online: both players need identical added content | Step 9 |
+| Online: a change to BT3's own fights would put players out of step | BT2's changes only apply in BT2's battles |
 | HD textures: packs are made per game, so BT2 content needs a BT2 pack | Step 9 |

@@ -26,11 +26,16 @@ needed.
 It is an unofficial fan project, built on [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), the BT3 PC port by
 [z3xox](https://github.com/z3xox) and its contributors. They made the port; this project adds BT2 to it.
 
+It started with [BT2-Recomp](https://github.com/oric212/BT2-Recomp), our own PC version of Budokai Tenkaichi 2. Building it
+first is what made this possible: it showed us how BT2's story, scenes and menus really work, and it is what we compare
+this version against.
+
 ## Features
 
 - **BT2's story:** all 200 chapters with their cutscenes, open from the start. The world map between chapters is left out.
 - **BT2's tower:** Ultimate Battle Z with its own menus. Your best score is saved after every battle you win.
 - **Everything in BT3:** its fighters, stages, modes and its own story are all still there.
+- **Online play:** the BT3 port's own online battles still work. BT2's story and tower are single player.
 - **Music from both games:** BT2's 36 songs next to BT3's.
 - **English or Japanese voices** in BT2's scenes.
 - **Made for PC:** widescreen, high resolutions, controller support, and almost no loading.
@@ -44,8 +49,8 @@ It is an unofficial fan project, built on [Tenkaichi3Decomp](https://github.com/
 </p>
 <p align="center"><i>BT2's cutscenes, running in this version.</i></p>
 
-**Still rough:** an automatic test has won and lost every chapter, but not every fight has been played by hand. Online play
-and 60 fps have not been checked with the BT2 content yet. What is planned is in the [outline](OUTLINE.md).
+**Still rough:** an automatic test has won and lost every chapter, but not every fight has been played by hand, and
+60 fps has not been checked with the BT2 content yet. What is planned is in the [outline](OUTLINE.md).
 
 ## How it works
 
@@ -168,7 +173,8 @@ The script has a Linux path too, but it has not been tried.
 
 - **[Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp)** by z3xox and contributors: the whole BT3 port, which is
   this project's engine. Its licences and notices stay in place.
-- **[BT2-Recomp](https://github.com/oric212/BT2-Recomp)** by oric212: the reference for how BT2 behaves.
+- **[BT2-Recomp](https://github.com/oric212/BT2-Recomp)** by oric212: our PC version of BT2, built before this project. What
+  we learned from it made the BT2 side possible, and it is still the reference for how BT2 behaves.
 
 ## Licence
 
