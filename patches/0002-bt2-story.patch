@@ -1242,15 +1242,22 @@ index 3602cb9..0f44f7b 100644
      return 1;
  }
 diff --git a/src/battle/bobj_a.c b/src/battle/bobj_a.c
-index d9b2392..61a3eb3 100644
+index d9b2392..9f2b775 100644
 --- a/src/battle/bobj_a.c
 +++ b/src/battle/bobj_a.c
-@@ -2888,3 +2888,15 @@ BObjNode *BtlObj_GetNodeByCode(BObj *obj, u32 code) {
+@@ -2888,3 +2888,22 @@ BObjNode *BtlObj_GetNodeByCode(BObj *obj, u32 code) {
      }
      return NULL;
  }
 +
 +#ifdef PORT
++/* For BT2's scenes: the model's table of eye pictures, NULL = none. */
++u32 *Bt2Cast_Eyes(s32 id) {
++    extern void *BtlObj_Get(s32 id);
++    BObj *obj = BtlObj_Get(id);
++    return obj != NULL && obj->face != NULL ? (u32 *)obj->mdl.eyes : NULL;
++}
++
 +/* For BT2's scenes (bt2_story.c). How far the mouth is open: 0 = closed, 1..3 = wider: the mouth pictures 2..4, or the
 +   jaw of a model that has one. */
 +void Bt2Cast_Mouth(s32 id, s32 open) {
@@ -1263,10 +1270,10 @@ index d9b2392..61a3eb3 100644
 +#endif
 diff --git a/src/battle/bt2_cast.c b/src/battle/bt2_cast.c
 new file mode 100644
-index 0000000..d82df16
+index 0000000..b620bb1
 --- /dev/null
 +++ b/src/battle/bt2_cast.c
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,103 @@
 +/*
 + * The characters of a BT2 scene who do not fight in it (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -1287,6 +1294,7 @@ index 0000000..d82df16
 +extern s32 BtlObj_Destroy(s32 id);
 +extern BobjObj *BtlObj_Get(s32 id);
 +extern void Vec4_Copy(Vec4 *dst, Vec4 *src);
++extern s32 EftAura_Command(s32 objId, s32 cmd);
 +extern s32 File_UpdateRequests(void);
 +extern void ADXM_ExecMain(void);
 +
@@ -1311,6 +1319,7 @@ index 0000000..d82df16
 +}
 +
 +void Bt2Cast_Remove(s32 *obj, s32 *res) {
++    if (*obj >= 0) { EftAura_Command(*obj, 7); }
 +    if (*obj >= 0) { BtlObj_Destroy(*obj); }
 +    if (*res >= 0) { BtlRes_Free(*res); }
 +    *obj = *res = -1;
@@ -1319,6 +1328,11 @@ index 0000000..d82df16
 +void Bt2Cast_Show(s32 id, s32 on) {
 +    s32 *obj = (s32 *)BtlObj_Get(id);
 +    if (obj != NULL) { obj[2] = on; } /* BtlObj.active */
++}
++
++s32 Bt2Cast_Shown(s32 id) {
++    s32 *obj = (s32 *)BtlObj_Get(id);
++    return obj != NULL && obj[2] != 0;
 +}
 +
 +void Bt2Cast_Place(s32 id, Vec4 *pos, Vec4 *rot) {
@@ -2632,10 +2646,10 @@ index 0000000..a24fc4a
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..3217928
+index 0000000..7a2fdd2
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,1156 @@
+@@ -0,0 +1,1273 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2757,7 +2771,12 @@ index 0000000..3217928
 +    s32 begun;               /* everybody has been put on their spot */
 +    s32 event;               /* the scene is a narrated event: its number, else 0 */
 +    u32 *camera;             /* its camera moves: a count, offsets, the moves */
-+    s32 cues[3];             /* how many cries, fades to white and fades from white of the shot are done */
++    s32 cues[8];             /* how many cries, fades to white, fades from white, eyes, faces, sounds, effects begun and
++                                effects ended of the shot are done */
++    s32 glancePics[CAST_MAX], glance[CAST_MAX], glanceTo[CAST_MAX]; /* the eyes gliding to the side: first picture, frames, wanted */
++    s32 cut;                 /* the shot has just begun */
++    s32 otherEyes[CAST_MAX]; /* the picture a shot has set that is no glance (shut, surprised), 0 = none */
++    s32 noBlink[CAST_MAX];   /* the model's first eye picture is a glance, not shut eyes: it is shown by the shots only */
 +    f32 (*spots)[4];         /* BT2's spots of this stage: x, z, then the point looked at */
 +} sStory;
 +
@@ -2845,13 +2864,16 @@ index 0000000..3217928
 +    }
 +}
 +
-+/* who slot -P spot -m move loop: how the character stands when the scene begins */
++/* who slot -P spot -m move loop -e: how the character stands when the scene begins; -e = never blinks (build/eyecheck.py
++   looks at every model: this one has a glance for shut eyes too, but no -e) */
++#define GLANCING 15466
 +static s32 Cmd_Setup(s32 phase, void *w) {
 +    s32 who, slot;
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        slot = Gsc_GetInt();
 +        if (who >= 0 && who < CAST_MAX && slot >= 0 && slot < SLOT_MAX) { sStory.slot[who] = slot; }
++        if (who >= 0 && who < CAST_MAX && (Gsc_FindOption('e') || (slot >= 0 && slot < SLOT_MAX && sStory.slotModel[slot] == GLANCING))) { sStory.noBlink[who] = 1; }
 +        if (who >= 0 && who < CAST_MAX && Gsc_FindOption('P')) { sStory.spot[who] = Gsc_GetInt(); }
 +        if (who >= 0 && who < CAST_MAX && Gsc_FindOption('m')) {
 +            sStory.firstMove[who] = Gsc_GetInt();
@@ -3175,10 +3197,62 @@ index 0000000..3217928
 +    return 1;
 +}
 +
++/* The effects on a character, this game's own ones: BT2's program calls the same modules. */
++extern s32 EftAura_Command(s32 objId, s32 cmd);
++extern s32 EftShotFx_Start(s32 objId, u8 kind);
++extern s32 EftTransform_Start(void *req);
++extern s32 EftTransform_Flash(void);
++extern s32 EftTransform_End(void);
++enum { FX_AURA, FX_VANISH = 4, FX_TRANSFORM = 6 }; /* BT2's numbers in an event's shots */
++static void effect(s32 kind, s32 who, s32 mode, s32 on) {
++    s32 req[2];
++    s32 id = extra(who);
++    if (id < 0 || Port_Bt2Fast()) { return; }
++    Port_Bt2Log(on ? "effect on: kind, who" : "effect off: kind, who", kind, who);
++    switch (kind) {
++    case FX_AURA:
++        EftAura_Command(id, on ? 0 : 7);
++        if (on && mode == 1) { EftAura_Command(id, 2); } /* a burst */
++        if (on && mode == 2) { EftAura_Command(id, 4); } /* at its peak at once */
++        break;
++    case FX_VANISH:
++        EftShotFx_Start(id, on ? 0 : 1);
++        break;
++    case FX_TRANSFORM:
++        req[0] = id;
++        req[1] = 0;
++        if (on) { EftTransform_Start(req); } else { EftTransform_Flash(); EftTransform_End(); }
++        break;
++    }
++}
++/* -a who mode, -t who, -T who: aura, vanishing, transformation */
++static s32 Cmd_EffectOn(s32 phase, void *w) {
++    s32 who;
++    if (phase != GSC_PHASE_BEGIN) { return 1; }
++    if (Gsc_FindOption('a')) { who = Gsc_GetInt(); effect(FX_AURA, who, Gsc_GetInt(), 1); }
++    if (Gsc_FindOption('t')) { effect(FX_VANISH, Gsc_GetInt(), 0, 1); }
++    if (Gsc_FindOption('T')) { effect(FX_TRANSFORM, Gsc_GetInt(), 0, 1); }
++    return 1;
++}
++static s32 Cmd_EffectOff(s32 phase, void *w) {
++    if (phase != GSC_PHASE_BEGIN) { return 1; }
++    if (Gsc_FindOption('a')) { effect(FX_AURA, Gsc_GetInt(), 0, 0); }
++    if (Gsc_FindOption('t')) { effect(FX_VANISH, Gsc_GetInt(), 0, 0); }
++    if (Gsc_FindOption('T')) { effect(FX_TRANSFORM, Gsc_GetInt(), 0, 0); }
++    return 1;
++}
++/* effect who mode, of an event's shot */
++static void shot_effect(s32 on) {
++    s32 kind = Gsc_GetInt(), who = Gsc_GetInt();
++    effect(kind, who, Gsc_GetInt(), on);
++}
++
 +/* The next line: its text and voice. Over 60 frames after the voice, as this game's own lines, or on cross. */
 +extern void *BtlObj_Get(s32 id);
 +extern s32 BattleSide_GetObjId(s32 side);
 +extern void BtlObj_SetSubState(void *obj, s32 mode, s32 arg);
++extern void BtlObj_SetEyeFrame(void *obj, u32 frame);
++extern u32 *Bt2Cast_Eyes(s32 id);
 +extern s32 Port_AdxPosition(void *player); /* 60ths of a second, port/src/gs/snd_adx.c */
 +extern void Bt2Cast_Mouth(s32 id, s32 open);
 +extern AdxPlayer gAdxPlayerTbl[];
@@ -3439,14 +3513,51 @@ index 0000000..3217928
 +        if (present >= 0) { Bt2Cast_Show(sStory.obj[i], present); }
 +    }
 +}
++/* A glance: tools/eyes.py gave the model pictures of eyes moving a little to the side. The eyes glide through them, and
++   are there at once only when the camera cuts. */
++#define GLANCE_FRAMES 5 /* 60 a second, for each picture */
++static void glide_eyes(s32 cut) {
++    s32 i, at;
++    for (i = 0; i < CAST_MAX; i++) {
++        if (sStory.glancePics[i] == 0 || extra(i) < 0) { continue; }
++        if (cut) { sStory.glance[i] = sStory.glanceTo[i]; }
++        else if (sStory.glance[i] < sStory.glanceTo[i]) { sStory.glance[i]++; }
++        else if (sStory.glance[i] > sStory.glanceTo[i]) { sStory.glance[i]--; }
++        else { continue; }
++        at = (sStory.glance[i] + GLANCE_FRAMES - 1) / GLANCE_FRAMES;
++        BtlObj_SetEyeFrame(BtlObj_Get(extra(i)), at ? sStory.glancePics[i] + at - 1 : 0);
++    }
++}
++/* who picture: the eyes (0 = the model's own); who mode: the mouth (BOBJ_MOUTH_*, bobj_b.h). */
++static void shot_face(s32 mouth) {
++    s32 who = Gsc_GetInt(), n = Gsc_GetInt();
++    if (extra(who) < 0) { return; }
++    Port_Bt2Log(mouth ? "face: who, mouth" : "face: who, eyes", who, n);
++    if (mouth) {
++        BtlObj_SetSubState(BtlObj_Get(extra(who)), 0, 0);
++        BtlObj_SetSubState(BtlObj_Get(extra(who)), n, 0);
++    } else {
++        u32 *eyes = Bt2Cast_Eyes(extra(who)); /* [4] the glance's first picture, [5] how many, [6] BT2's own one */
++        if (eyes != NULL && eyes[5] != 0 && (n == (s32)eyes[6] || (n == 0 && sStory.otherEyes[who] == 0))) {
++            sStory.otherEyes[who] = 0;
++            sStory.glancePics[who] = eyes[4];
++            sStory.glanceTo[who] = n ? (s32)eyes[5] * GLANCE_FRAMES : 0;
++            return;
++        }
++        sStory.otherEyes[who] = n;
++        sStory.glance[who] = sStory.glanceTo[who] = 0;
++        BtlObj_SetEyeFrame(BtlObj_Get(extra(who)), n);
++    }
++}
 +static s32 Cmd_Shot(s32 phase, void *w) {
-+    s32 *work = w; /* 0..2: the line being said, as Cmd_Say has it; 3: lines begun; 4: one is being said */
++    s32 *work = w; /* 0..3: the line being said, as Cmd_Say has it; 5: lines begun; 6: one is being said */
 +    f32 time;
-+    s32 shot;
++    s32 shot, due;
 +    if (phase == GSC_PHASE_BEGIN) {
-+        work[3] = work[4] = 0;
++        work[5] = work[6] = 0;
 +        shot = Gsc_GetInt();
-+        sStory.cues[0] = sStory.cues[1] = sStory.cues[2] = 0;
++        memset(sStory.cues, 0, sizeof(sStory.cues));
++        sStory.cut = 1;
 +        show_present();
 +        if (sStory.camera != NULL && shot >= 0 && shot < (s32)sStory.camera[0]
 +            && sStory.camera[shot + 2] > sStory.camera[shot + 1]) {
@@ -3463,23 +3574,32 @@ index 0000000..3217928
 +        DemoCam_SetTime(shot ? DemoCam_GetLength() : time);
 +        show_present();
 +        while (cue(0, 'v', 10)) { Voice_PlayDefault(1, BT2_FILE(Gsc_GetInt())); }
++        while (cue(3, 'y', 0)) { shot_face(0); }
++        glide_eyes(sStory.cut);
++        sStory.cut = 0;
++        while (cue(4, 'z', 0)) { shot_face(1); }
++        while (cue(6, 'e', 0)) { shot_effect(1); }
++        while (cue(7, 'E', 0)) { shot_effect(0); }
++        while (cue(5, 'x', 0)) { Snd_PlaySe(1, Gsc_GetInt()); }
 +        if (cue(1, 'F', 0)) { Fade_Start(1, 0, Gsc_GetFloat()); }
 +        if (cue(2, 'f', 0)) { Fade_Start(1, 1, Gsc_GetFloat()); }
-+        if (work[4]) {
-+            if (!Cmd_Say(phase, w)) { return 0; }
++        if (work[6]) { /* the next line is due: this one makes room once its voice is over */
++            due = work[2] > 5 && Voice_IsStopped(0) && Gsc_FindOptionN('m', work[5]) && Gsc_GetCurrentTime() >= Gsc_GetInt() * 10;
++            if (!Cmd_Say(phase, w) && !due) { return 0; }
 +            Cmd_Say(GSC_PHASE_END, w);
-+            work[4] = 0;
++            work[6] = 0;
 +        }
-+        if (!Gsc_FindOptionN('m', work[3])) { return shot || Port_Bt2Fast(); }
-+        if (Port_Bt2Fast() || Gsc_GetCurrentTime() >= Gsc_GetInt() * 10) { /* (30 frames, 300 units a second) */
-+            work[3]++;
-+            work[4] = 1;
++        if (!Gsc_FindOptionN('m', work[5])) { return shot || Port_Bt2Fast(); }
++        if (Port_Bt2Fast() || (due = Gsc_GetCurrentTime() - Gsc_GetInt() * 10) >= 0) { /* (30 frames, 300 units a second) */
++            if (!Port_Bt2Fast()) { Port_Bt2Log("event line, frames late", sStory.line, due / 10); }
++            work[5]++;
++            work[6] = 1;
 +            Cmd_Say(GSC_PHASE_BEGIN, w);
 +            work[1] = 60; /* the next line has its own time */
 +        }
 +        return 0;
 +    }
-+    if (work[4]) { Cmd_Say(GSC_PHASE_END, w); work[4] = 0; }
++    if (work[6]) { Cmd_Say(GSC_PHASE_END, w); work[6] = 0; }
 +    return 1;
 +}
 +
@@ -3493,7 +3613,7 @@ index 0000000..3217928
 +/* Before a battle is loaded: BT2's commands instead of this game's when the battle's script is a BT2 scene. */
 +s32 Bt2Story_Begin(s32 script) {
 +    static const s16 kNop[] = {1003, 1005, 1006, 1007, 1009, 4005, 4006, 4008, 8004, 8005, 8006, 8008, 8009, 10007,
-+                               10001, 10009, 10010, 11001, 12001, 12005, 4007, 13001, 13007, 16002};
++                               10001, 11001, 12001, 12005, 4007, 13001, 13007, 16002};
 +    s32 i;
 +    sStory.active = script >= 0 && Bt2Story_IsScript(script + 0x1FF);
 +    if (!sStory.active) { Port_PreloadNote(0); return 0; }
@@ -3513,6 +3633,8 @@ index 0000000..3217928
 +        sStory.slot[i] = -1;
 +        sStory.spot[i] = sStory.model[i] = sStory.obj[i] = sStory.res[i] = -1;
 +        sStory.firstMove[i] = 0;
++        sStory.noBlink[i] = 0;
++        sStory.glancePics[i] = sStory.glance[i] = sStory.glanceTo[i] = sStory.otherEyes[i] = 0;
 +        sStory.firstLoop[i] = 1;
 +    }
 +    for (i = 0; i < 48; i++) { sTable[i].handler = 0; }
@@ -3529,6 +3651,8 @@ index 0000000..3217928
 +    add(9001, Cmd_Move);
 +    add(10004, (GscHandler)Cmd_FadeIn);
 +    add(10006, (GscHandler)Cmd_FadeOut);
++    add(10009, Cmd_EffectOn);
++    add(10010, Cmd_EffectOff);
 +    add(12004, Cmd_Camera);
 +    add(12002, Cmd_Shot);
 +    add(12008, Cmd_Shake);
@@ -3574,6 +3698,7 @@ index 0000000..3217928
 +
 +/* A round starts: the scene from its beginning. */
 +/* btl_obj.c: a scene is playing. In a fight a fighter close to the camera turns see-through; in a close-up nobody does. */
++s32 Bt2Story_Active(void) { return sStory.active; }
 +s32 Bt2Story_InScene(void) { return sStory.active && (!sStory.started || !sStory.fight); }
 +
 +static void remove_extras(void) {
@@ -3598,17 +3723,23 @@ index 0000000..3217928
 +        }
 +        if (!damaged) { Port_Bt2Log("no room for a scene character", i, chara); continue; }
 +        Port_Bt2Log("scene character: who, character", i, chara);
++        if (sStory.noBlink[i]) { BtlObj_SetEyeFrame(BtlObj_Get(sStory.obj[i]), 0); }
 +        play_extra(i, sStory.firstMove[i], sStory.firstLoop[i]);
 +    }
 +}
++extern s32 BtlPool_Left(void);
 +void Bt2Story_Reset(void) {
 +    s32 i;
 +    if (!sStory.active) { return; }
 +    sStory.started = 0;
 +    sStory.line = 0;
 +    sStory.begun = 0;
-+    for (i = 0; i < CAST_MAX; i++) { sStory.placed[i] = sStory.hidden[i] = 0; }
++    for (i = 0; i < CAST_MAX; i++) {
++        sStory.placed[i] = sStory.hidden[i] = 0;
++        sStory.glance[i] = sStory.glanceTo[i] = sStory.otherEyes[i] = 0;
++    }
 +    make_extras();
++    Port_Bt2Log("battle memory left, scene", BtlPool_Left(), sPart.scene);
 +}
 +
 +/* The battle is over: the animation files. */
@@ -3816,6 +3947,20 @@ index 64cfa95..6b18ed8 100644
          return 0;
      }
      if (!BtlChar_TestFlag(chr, 3)) {
+diff --git a/src/battle/btl_capi_a.c b/src/battle/btl_capi_a.c
+index 43a93e8..70348a4 100644
+--- a/src/battle/btl_capi_a.c
++++ b/src/battle/btl_capi_a.c
+@@ -128,6 +128,9 @@ f32 BtlCharApi_GetBodyUnk1000(s32 objId) {
+ s32 BtlCharApi_ObjGetParamFlags0(s32 objId) {
+     BtlCapiObj *obj = BtlObj_Get(objId);
+ 
++#ifdef PORT
++    if (obj != NULL && obj->param == NULL) { return 0; }
++#endif
+     if (obj != NULL) {
+         return obj->param->flags0;
+     }
 diff --git a/src/battle/btl_char_action.c b/src/battle/btl_char_action.c
 index 1127f37..90e97eb 100644
 --- a/src/battle/btl_char_action.c
@@ -3876,6 +4021,121 @@ index db34fa3..ef3f9fb 100644
              if (!(Battle_GetWork()->flags & 0x2000000000000000) && obj->type == BTL_OBJ_TYPE_CHARA &&
                  (state->flags & BTL_OBJ_FLAG_CHECK_NEAR)) {
                  BtlObjBody *body = &obj->body;
+diff --git a/src/battle/btl_pool.c b/src/battle/btl_pool.c
+index 987f4d4..33a874a 100644
+--- a/src/battle/btl_pool.c
++++ b/src/battle/btl_pool.c
+@@ -12,6 +12,11 @@ extern s32 gBtlPoolInitArg;
+  * the compiler reloads gBtlPool, which a direct `gBtlPool->arenaMem = x` does not reproduce. */
+ #define ARENA_MEM (*&gBtlPool->arenaMem)
+ 
++#ifdef PORT
++#define BTL_POOL_ROOM 0x1000 /* more in each block: the auras of a BT2 scene */
++#else
++#define BTL_POOL_ROOM 0
++#endif
+ s32 BtlPool_CalcArenaSize(void);
+ void BtlPool_CarveArenas(void);
+ u8 *BtlPool_InitSlot(BtlPoolSlot *slot, s32 size, u8 *mem);
+@@ -100,31 +105,31 @@ s32 BtlPool_CalcArenaSize(void) {
+     s32 total = 0;
+ 
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(0)) {
+-        total = BtlPool_AlignUp32(0xA000);
++        total = BtlPool_AlignUp32(BTL_POOL_ROOM + 0xA000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(1)) {
+-        total += BtlPool_AlignUp32(0x113000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x113000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(2)) {
+-        total += BtlPool_AlignUp32(0x1E000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x1E000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(3)) {
+-        total += BtlPool_AlignUp32(0x1400);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x1400);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(4)) {
+-        total += BtlPool_AlignUp32(0x19000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(5)) {
+-        total += BtlPool_AlignUp32(0x19000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(6)) {
+-        total += BtlPool_AlignUp32(0x400);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x400);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(7)) {
+-        total += BtlPool_AlignUp32(0x19000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(8)) {
+-        total += BtlPool_AlignUp32(0x19000);
++        total += BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000);
+     }
+     return total;
+ }
+@@ -134,31 +139,31 @@ void BtlPool_CarveArenas(void) {
+     u8 *mem = gBtlPool->arenaMem;
+ 
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(0)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[0], BtlPool_AlignUp32(0xA000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[0], BtlPool_AlignUp32(BTL_POOL_ROOM + 0xA000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(1)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[1], BtlPool_AlignUp32(0x113000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[1], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x113000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(2)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[2], BtlPool_AlignUp32(0x1E000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[2], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x1E000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(3)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[3], BtlPool_AlignUp32(0x1400), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[3], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x1400), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(4)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[4], BtlPool_AlignUp32(0x19000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[4], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(4)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[5], BtlPool_AlignUp32(0x19000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[5], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(6)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[6], BtlPool_AlignUp32(0x400), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[6], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x400), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(7)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[7], BtlPool_AlignUp32(0x19000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[7], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000), mem);
+     }
+     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(7)) {
+-        mem = BtlPool_InitSlot(&gBtlPool->slots[8], BtlPool_AlignUp32(0x19000), mem);
++        mem = BtlPool_InitSlot(&gBtlPool->slots[8], BtlPool_AlignUp32(BTL_POOL_ROOM + 0x19000), mem);
+     }
+ }
+ 
+@@ -177,3 +182,16 @@ s32 BtlPool_AlignUp32(s32 size) {
+     }
+     return size;
+ }
++
++#ifdef PORT
++/* BT2's scenes (bt2_story.c): bytes left in the fullest of the pool's blocks. */
++s32 BtlPool_Left(void) {
++    s32 i, left = 0x7FFFFFFF;
++    for (i = 0; i < BTL_POOL_SLOT_COUNT; i++) {
++        if ((gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(i)) && gBtlPool->slots[i].size - gBtlPool->slots[i].used < left) {
++            left = gBtlPool->slots[i].size - gBtlPool->slots[i].used;
++        }
++    }
++    return left;
++}
++#endif
 diff --git a/src/battle/btl_seq.c b/src/battle/btl_seq.c
 index 3c2b2a4..d028060 100644
 --- a/src/battle/btl_seq.c
@@ -3965,6 +4225,106 @@ index 3c2b2a4..d028060 100644
 +#endif
          if (Battle_GetMode() != 8 && BattleResult_HasWinner()) {
              return 5;
+         }
+diff --git a/src/battle/eft_n.c b/src/battle/eft_n.c
+index 88447c3..9f3b6cf 100644
+--- a/src/battle/eft_n.c
++++ b/src/battle/eft_n.c
+@@ -658,6 +658,12 @@ void EftAuraTask_Draw(EftNTask *task) {
+     if (BtlCharApi_IsInRushSequence(*objId)) {
+         return;
+     }
++#ifdef PORT
++    if (*objId >= BtlScene_GetCharCount()) { /* a character of a BT2 scene */
++        extern s32 Bt2Cast_Shown(s32 id);
++        if (!Bt2Cast_Shown(*objId)) { return; }
++    } else
++#endif
+     if (EftGlow_IsActive(*objId)) {
+         return;
+     }
+@@ -670,6 +676,14 @@ void EftAuraTask_Draw(EftNTask *task) {
+     Vu0Cur_Pop();
+ }
+ 
++#ifdef PORT
++/* The battle's effect memory has no room for more auras than the two fighters': those of a BT2 scene's characters. */
++#define SCENE_OBJS 12 /* BTL_OBJ_MAX of btl_obj.h */
++#define SCENE_AURAS 4
++static EftAuraFlame sSceneFlames[SCENE_OBJS * 50];
++static EftAuraSpark sSceneSparks[SCENE_OBJS * 18];
++#endif
++
+ /* Manager init: the pool header, 50 flames and 18 sparks per character, the task table, the two texture sets
+    (common entries 3 and 2), the parameter file (common entry 1) and the list the aura tasks live in. */
+ void EftAuraMgr_Init(EftNTask *task) {
+@@ -678,16 +692,28 @@ void EftAuraMgr_Init(EftNTask *task) {
+     gEftAuraPool = BtlPool_Alloc(BtlPool_GetCurrent(), sizeof(EftAuraMgr));
+     memset(gEftAuraPool, 0, sizeof(EftAuraMgr));
+     gPool->count = BtlScene_GetCharCount();
++#ifdef PORT
++    {
++        extern s32 Bt2Story_Active(void); /* bt2_story.c: the characters of a BT2 scene have auras too */
++        if (Bt2Story_Active() && gPool->count < 12) { gPool->count = 12; } /* BTL_OBJ_MAX of btl_obj.h */
++    }
++#endif
+     gPool->flameMax = gPool->count * 50;
+     gPool->sparkMax = gPool->count * 18;
+     gPool->flameFree = NULL;
+     gPool->flameUsed = NULL;
+     gPool->flameNext = 0;
++#ifdef PORT
++    if (gPool->count > BtlScene_GetCharCount()) { gPool->flames = sSceneFlames; } else
++#endif
+     gPool->flames = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->flameMax * sizeof(EftAuraFlame));
+     memset(gPool->flames, 0, gPool->flameMax * sizeof(EftAuraFlame));
+     gPool->sparkFree = NULL;
+     gPool->sparkUsed = NULL;
+     gPool->sparkNext = 0;
++#ifdef PORT
++    if (gPool->count > BtlScene_GetCharCount()) { gPool->sparks = sSceneSparks; } else
++#endif
+     gPool->sparks = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->sparkMax * sizeof(EftAuraSpark));
+     memset(gPool->sparks, 0, gPool->sparkMax * sizeof(EftAuraSpark));
+     gPool->tasks = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->count * 4);
+@@ -702,14 +728,24 @@ void EftAuraMgr_Init(EftNTask *task) {
+     for (i = 0; i < gPool->count; i++) {
+         gPool->tasks[i] = NULL;
+     }
++#ifdef PORT
++    if (gPool->count > SCENE_AURAS) { /* (never more of them at once in a scene) */
++        gEftAuraTaskList = BtlTask_CreateChildList(task, SCENE_AURAS, sizeof(EftAuraWork));
++    } else
++#endif
+     gEftAuraTaskList = BtlTask_CreateChildList(task, gPool->count, sizeof(EftAuraWork));
+ }
+ 
+ /* Manager term: frees everything the init allocated. */
+ void EftAuraMgr_Term(void) {
+     BtlPool_Free(BtlPool_GetCurrent(), gPool->tasks);
+-    BtlPool_Free(BtlPool_GetCurrent(), gPool->flames);
+-    BtlPool_Free(BtlPool_GetCurrent(), gPool->sparks);
++#ifdef PORT
++    if (gPool->flames != sSceneFlames)
++#endif
++    {
++        BtlPool_Free(BtlPool_GetCurrent(), gPool->flames);
++        BtlPool_Free(BtlPool_GetCurrent(), gPool->sparks);
++    }
+     BtlPool_Free(BtlPool_GetCurrent(), gEftAuraPool);
+     gEftAuraPool = NULL;
+ }
+@@ -731,7 +767,11 @@ void EftAuraMgr_Update(void) {
+             gPool->waitStage = 0;
+         }
+     }
++#ifdef PORT
++    for (i = 0; i < BtlScene_GetCharCount(); i++) { /* (the fighters only) */
++#else
+     for (i = 0; i < gPool->count; i++) {
++#endif
+         if (!gPool->started || BtlCharApi_IsModelNew(i)) {
+             EftAura_UpdateLightning(i);
          }
 diff --git a/src/menu/menu_a.c b/src/menu/menu_a.c
 index 5af0cd5..9603dd3 100644

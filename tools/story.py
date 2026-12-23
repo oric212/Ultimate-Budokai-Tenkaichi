@@ -74,7 +74,7 @@ def main():
         (out / f"{100000 + n}.bin").write_bytes(struct.pack("<10i", len(mates), *mates, *[-1] * (7 - len(mates)), *event(archive, n)))
     fighter = (out.parent.parent / "pzs3us1/01424.bin").read_bytes()
     for n in models:
-        (out / f"{100000 + n}.bin").write_bytes(cast.convert(file(n), fighter))
+        (out / f"{100000 + n}.bin").write_bytes(cast.convert(file(n), fighter, n))
     for n in places:
         old = file(n)
         like = (out.parent.parent / f"pzs3us1/{368 + stage.number(old):05d}.bin").read_bytes()

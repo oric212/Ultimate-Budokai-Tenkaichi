@@ -157,9 +157,13 @@ A native story module in the port, written for this project, runs BT2's scene fi
   "BT2 story voices" in the settings window's audio page can pick English or Japanese for them alone.
 - Eight chapters have a voiced story event (files 654 to 662, named by command 1003 of the chapter's map script), before or after
   the after-fight scene. It plays on BT2's own event stage (converted from the disc by `tools/stage.py`; fog and light settings come
-  from BT3's stage of the same place), with BT2's characters, animations, camera moves, white fades and cries. Still missing:
-  auras, beams and other effects, the shots' own sound effects and set faces. Not compared with the running BT2 yet, since
-  these events only follow a won fight there.
+  from BT3's stage of the same place), with BT2's characters, animations, camera moves, white fades, cries, set eyes and
+  faces, and the shots' sound effects. Not compared with the running BT2 yet, since these events only follow a won fight there.
+- The first eye picture of some event models is a glance, not shut eyes: these characters never blink. `tools/eyes.py` adds small
+  glances made from the model's own face, and the eyes glide to them (BT2 jumps to a much wider one).
+- Auras, vanishing and the transformation flash of BT2's scenes (commands 10009 and 10010, and `e` / `E` of an event's shot) are
+  this game's own effects, which BT2's program calls with the same numbers. Still missing: beams, the fusion light (3) and the
+  effects -2, -1, 5, 7 and 8 of the events' shots, and commands 4005, 4006 and 4008.
 - Narrator lines without a voice are silent in BT2 too: wherever such a line has its own place among the voice files, the file
   there is an empty stub in both languages (559 of 613; the other 54 have no voice number to look up).
   A sound recording of the running BT2 (episode 21, part 4) agrees: only the song plays until the first character speaks.

@@ -5,8 +5,12 @@ no counterpart for (body volumes, colour and movement parameters) is taken from 
 """
 import struct
 
+import eyes
+
 # BT2 section -> this game's section: panel face, mesh, textures, eyes, three mouth shapes
 SECTIONS = {1: 1, 3: 11, 5: 12, 6: 3, 7: 4, 8: 5}
+# aura of an event's model (level bits, type), as the same fighter has it in this game; the others keep plain Goku's
+AURAS = {15416: (16, 10), 15418: (16, 10), 15422: (16, 10), 15426: (4, 8), 15446: (2, 8), 15466: (2, 8), 15474: (2, 8), 15468: (4, 2)}
 SHARED = (0, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27)
 
 
@@ -35,7 +39,7 @@ def textures(old, first, count):
     return bytes(new)
 
 
-def convert(old, fighter):
+def convert(old, fighter, number=0):
     old, new = sections(old), sections(fighter)
     out = [b""] * len(new)
     for i in SHARED:
@@ -45,6 +49,12 @@ def convert(old, fighter):
             out[to] = old[i]
     out[2], first, count = mesh(old[2])
     out[11] = textures(out[11], first, count)
+    if number in AURAS:
+        out[17] = bytearray(out[17])
+        struct.pack_into("<H", out[17], 0, AURAS[number][0])
+        out[17][3] = AURAS[number][1]
+    if number in eyes.GLANCES:
+        out[12] = eyes.soften(number, out[11], out[2][0x4C], out[12])
     at = (4 + 4 * (len(out) + 1) + 63) & ~63
     table, body = [], b""
     for part in out:
