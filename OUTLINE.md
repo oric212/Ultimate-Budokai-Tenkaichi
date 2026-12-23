@@ -57,8 +57,8 @@ left out, and their 41 optional fights become the extra battles list.
    menu and the fallback.
 8. **Loading times:** measure, then load ahead during cutscenes and menus.
 9. **60 fps and HD textures:** check both with the BT2 content added. Online play is BT3's own: BT2's story and tower are single
-   player, and their changes to the fight code only apply in their battles. Two linked copies on one PC stayed in sync, with
-   added delay and with 10% of the packets lost.
+   player, and their changes to the fight code only apply in their battles. Linked copies on one PC stayed in sync, with added
+   delay and lost packets, also against the plain port 0.1.39.6; BT2's files do not change the port's gameplay fingerprint.
 
 ## What the discs hold (compared 2026-12-22)
 

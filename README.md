@@ -35,7 +35,8 @@ this version against.
 - **BT2's story:** all 200 chapters with their cutscenes, open from the start. The world map between chapters is left out.
 - **BT2's tower:** Ultimate Battle Z with its own menus. Your best score is saved after every battle you win.
 - **Everything in BT3:** its fighters, stages, modes and its own story are all still there.
-- **Online play:** the BT3 port's own online battles still work. BT2's story and tower are single player.
+- **Online play:** the BT3 port's own online battles still work, also against players who have the plain port, if both are on
+  the same release. BT2's story and tower are single player.
 - **Music from both games:** BT2's 36 songs next to BT3's.
 - **English or Japanese voices** in BT2's scenes.
 - **Made for PC:** widescreen, high resolutions, controller support, and almost no loading.
@@ -150,13 +151,9 @@ A controller works as soon as it is connected. The keyboard starts like this, an
 
 Please report problems with this version here, not to the BT3 port.
 
-## Game files and sharing
+## Game files
 
-This repository holds no disc images, models, textures, music, voices or dialogue from the games, and no built program. The
-only pictures are the logo and the few screenshots above.
-Everything the script reads from your discs stays on your computer.
-
-Please do not share your built `game` folder, and never attach disc images or anything from `gamedata` to an issue.
+This repository contains no game files: everything comes from your own discs and stays on your computer.
 
 ## For developers
 
