@@ -2105,10 +2105,10 @@ index 0000000..f008dfb
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..051a628
+index 0000000..7a8a956
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,1107 @@
+@@ -0,0 +1,1109 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2199,7 +2199,7 @@ index 0000000..051a628
 +    }
 +}
 +
-+typedef struct Bt2Line { s32 speaker, who, voice; } Bt2Line; /* who: the character whose mouth moves, -1 = the narrator */
++typedef struct Bt2Line { s32 speaker, mouth, who, voice; } Bt2Line; /* who: the character whose mouth moves, -1 = nobody's */
 +
 +#define CAST_MAX 10 /* characters on the stage; with the two hidden fighters BTL_OBJ_MAX has room for no more */
 +#define SLOT_MAX 8  /* models a scene loads; several characters may share one (four Saibamen) */
@@ -2329,7 +2329,8 @@ index 0000000..051a628
 +    return 1;
 +}
 +
-+/* -d line speaker ? ? ? voice ? ?: one group per line, in the order they are said */
++/* -d line speaker ? ? ? voice mouth who: one group per line, in the order they are said. who = whose mouth moves (the
++   third value is not always the same one), -1 = nobody's; mouth: 4 = held open, else it talks (in an event it is the shot's number). */
 +static s32 Cmd_Lines(s32 phase, void *w) {
 +    s32 i, n;
 +    if (BEGIN(phase)) {
@@ -2337,9 +2338,10 @@ index 0000000..051a628
 +            n = Gsc_GetInt();
 +            if (n < 0 || n >= BT2_LINE_MAX) { continue; }
 +            sStory.lines[n].speaker = Gsc_GetInt();
-+            sStory.lines[n].who = Gsc_GetInt();
-+            Gsc_GetInt(); Gsc_GetInt();
++            Gsc_GetInt(); Gsc_GetInt(); Gsc_GetInt();
 +            sStory.lines[n].voice = Gsc_GetInt();
++            sStory.lines[n].mouth = Gsc_GetInt();
++            sStory.lines[n].who = Gsc_GetInt();
 +            if (n >= sStory.count) { sStory.count = n + 1; }
 +        }
 +    }
@@ -2644,47 +2646,34 @@ index 0000000..051a628
 +
 +#define LIP_MAX 3600
 +static struct { u8 open[LIP_MAX]; s32 count, time; } sLip;
-+/* BT2's events do not say whose line it is. Per event: who in the cast says each line, found by the voices' pitch, who is
-+   on the stage in that shot and the text; '-' = nobody seen, or not certain; 'b' = 0 and 1 together. */
-+static const struct { s16 scene; const char *who; } kEventLines[] = {
-+    {654, "111100111" "11--001" "000"}, {655, "1101101011"}, {656, "--00--00000" "1-00"}, {657, "0102102333"},
-+    {658, "0000000"}, {659, "101020222001022120"}, {661, "0000302222--"}, {662, "101010010" "bb3232332"},
-+};
-+static s32 event_speaker(s32 line) {
-+    u32 i;
-+    for (i = 0; i < sizeof(kEventLines) / sizeof(kEventLines[0]); i++) {
-+        if (kEventLines[i].scene == sStory.event && line >= 0 && line < (s32)strlen(kEventLines[i].who)) {
-+            return kEventLines[i].who[line] == 'b' ? CAST_MAX : kEventLines[i].who[line] == '-' ? -1 : kEventLines[i].who[line] - '0';
-+        }
-+    }
-+    return -1;
-+}
 +static void move_mouth_of(s32 who, s32 on);
 +static void move_mouth(s32 line, s32 on) {
-+    s32 who = line >= sStory.count ? -1 : sStory.event ? event_speaker(line) : sStory.lines[line].who;
-+    if (who == CAST_MAX) { move_mouth_of(1, on); who = 0; }
-+    move_mouth_of(who, on);
++    if (line < 0 || line >= sStory.count) { return; }
++    move_mouth_of(sStory.lines[line].who, on > 0 && !sStory.event && sStory.lines[line].mouth == 4 ? 3 : on);
 +}
 +static void move_mouth_of(s32 who, s32 on) {
 +    static s32 open[CAST_MAX];
 +    if (who < 0 || who >= CAST_MAX || extra(who) < 0 || open[who] == on) { return; }
 +    open[who] = on;
 +    Port_Bt2Log("mouth, time", on, sLip.time);
++    Port_Bt2Log("mouth of", who, sStory.line - 1);
 +    Bt2Cast_Mouth(extra(who), on);
 +}
 +
 +/* How far the mouth is open in a voice, 60 steps a second: 0 = closed, 1..3 = wider. This game's own lines play a random
-+   loop while somebody talks; here it follows the sound. An ADX voice says how loud each of its blocks of samples is,
-+   and that, against the voice's own loud parts, is the opening. Each one is kept for LIP_HOLD steps, or it is only a flicker. */
-+#define LIP_HOLD 8
++   loop while somebody talks; here it follows the sound. An ADX voice says how loud each of its blocks of samples is.
++   Loudness is taken against the voice's own loud parts, then against what is just before and after: the syllables show
++   in a steady loud stretch too. Each opening is kept for LIP_HOLD steps, as in this game's loop: shorter is a flicker. */
++#define LIP_HOLD 6
++#define LIP_NEAR 18
 +extern void *File_LoadSync(s32 id, void *buf, s32 arg);
 +static void read_lips(s32 file) {
 +    static f32 sum[LIP_MAX];
 +    static u16 blocksIn[LIP_MAX], bins[0x2000];
-+    static const f32 kOpen[3] = {0.05f, 0.17f, 0.40f};
++    static f32 mean[LIP_MAX];
 +    u8 *d = File_LoadSync(file, NULL, 0), *b;
 +    s32 i, k, size, rate, samples, per, blocks, scale, limit, left, now, since;
-+    f32 loud;
++    f32 high, low, part;
 +    sLip.count = 0;
 +    if (d == NULL) { return; }
 +    if (d[0] == 0x80 && d[1] == 0 && d[5] > 2 && d[7] > 0) {
@@ -2710,14 +2699,23 @@ index 0000000..051a628
 +            bins[(s32)sum[i]]++;
 +        }
 +        for (limit = 0x1FFF, left = sLip.count / 20; limit > 1 && (left -= bins[limit]) >= 0; limit--) {}
++        for (i = 0; i < sLip.count; i++) {
++            mean[i] = 0.0f;
++            for (k = i; k < i + LIP_HOLD && k < sLip.count; k++) { mean[i] += sum[k] / LIP_HOLD / limit; }
++        }
 +        now = 0;
 +        since = LIP_HOLD;
 +        for (i = 0; i < sLip.count; i++, since++) {
 +            if (since >= LIP_HOLD) {
-+                loud = 0.0f;
-+                for (k = i; k < i + LIP_HOLD && k < sLip.count; k++) { loud += sum[k] / LIP_HOLD; }
-+                loud /= limit;
-+                k = loud < kOpen[0] ? 0 : loud < kOpen[1] ? 1 : loud < kOpen[2] ? 2 : 3;
++                high = low = mean[i];
++                for (k = i < LIP_NEAR ? 0 : i - LIP_NEAR; k <= i + LIP_NEAR && k < sLip.count; k++) {
++                    if (mean[k] > high) { high = mean[k]; }
++                    if (mean[k] < low) { low = mean[k]; }
++                }
++                part = (mean[i] - low) / (high - low < 0.08f ? 0.08f : high - low);
++                k = (high < 0.25f ? 1 : high < 0.45f ? 2 : 3) - (part < 0.25f ? 2 : part < 0.6f ? 1 : 0);
++                if (k < 1) { k = 1; }
++                if (mean[i] < 0.04f) { k = 0; }
 +                if (k != now && (k == 0 || i + LIP_HOLD <= sLip.count)) { now = k; since = 0; }
 +            }
 +            sLip.open[i] = now;
@@ -2727,9 +2725,13 @@ index 0000000..051a628
 +}
 +/* The opening now, by where the voice is in its file; none before it is heard or after it ends. */
 +static s32 lip_step(void) {
-+    if (Voice_IsStopped(0) || Voice_GetStat(0) != 3) { return 0; }
++    static s32 now, since;
++    s32 open;
++    if (Voice_IsStopped(0) || Voice_GetStat(0) != 3) { return now = 0; }
 +    sLip.time = Port_AdxPosition(gAdxPlayerTbl[ADX_CH_VOICE0].adxt);
-+    return sLip.time >= 0 && sLip.time < sLip.count ? sLip.open[sLip.time] : 0;
++    open = sLip.time >= 0 && sLip.time < sLip.count ? sLip.open[sLip.time] : 0;
++    if (++since >= LIP_HOLD / 2 && open != now) { now = open; since = 0; } /* (30 a second; the sound's place is not as even) */
++    return now;
 +}
 +
 +/* BT2 breaks its lines for narrow speech boxes; here they are laid out again as wide, even lines, in place. */

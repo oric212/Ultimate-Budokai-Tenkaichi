@@ -154,9 +154,12 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - Subtitles are laid out again from BT2's text: words it broke at a line's end are joined ("Z-fighters", "battlefield"), and the
   lines of one subtitle are kept about the same length. BT2's own spelling mistakes are left as they are.
 - The mouths follow the voices (asked for 2026-12-23): in BT2's scenes the mouth's opening (closed or one of three) comes
-  from the loudness stored in the voice file, at the place the voice is being heard. Each opening is kept for 8/60 s:
-  BT3's own random talk loop, switched on and off by the voice, showed an open mouth for a single picture, seen as a
-  flicker of the face. BT2's events do not say who speaks, so `bt2_story.c` has a table of it.
+  from the loudness stored in the voice file, at the place the voice is being heard, and against the sound just before
+  and after it, so syllables show in a loud stretch too. Each opening is kept for a tenth of a second, as in BT3's own
+  talk loop; shorter ones look like a flicker of the face.
+- Whose mouth moves is the last value of each line in BT2's scene files, in the events as well. (The third value, used
+  before, is somebody else in about a quarter of the voiced lines.) BT2 itself plays a talk loop through the whole line;
+  its few lines with mouth type 4 hold the mouth open. The disc's own `LIPS` tracks fit none of the story lines tried.
 - Added files are numbered 100000 + BT2's own file number; the menus start at 160000, past the last of them.
 
 ## Changes to the port
