@@ -128,6 +128,10 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - Many BT2 shots start at a character's feet and end on the face. A line stays until the camera has stopped, plus half a
   second. Voiced lines move on half a second after the voice, silent ones after the time it takes to read them; no button is
   needed, but it still skips. BT3's own story needs none either: all 1256 of its spoken lines wait only for the voice.
+- Camera moves that go on long after a line has been said run faster, so the line ends soon after the voice (asked for 2026-12-23).
+  What is left of a wait is a character's gesture in BT2's script.
+- Skipping a scene still carries out its placing, showing and moving steps, at once, so nobody is left standing inside
+  somebody else (fixed 2026-12-23).
 - Loading: the jobs behind a loading screen run back to back, and the screen only shows after 0.4 seconds. Online play and
   recorded input keep the original pace. The files a BT2 chapter uses are noted in `gamedata/preload` when it is first played;
   after that a thread of its own reads them into memory while the cursor is on the chapter.
@@ -138,6 +142,11 @@ A native story module in the port, written for this project, runs BT2's scene fi
 ## BT2's story menu (asked for 2026-12-22)
 
 - What is cleared in the story and the tower is kept in `bt2_progress.bin` in the saves folder; money goes into BT3's save.
+  Both are written after each won chapter; a cleared chapter gets its star, and the achievement ratio counts it.
+- The game level (1 to 3) moves the opponents' computer level, more gently than in BT2 (asked for 2026-12-23). Goku asks for the
+  level and says one line once it is chosen, the same for all three, as in BT2's own menu program.
+- BT2's menu pictures are enlarged four times with sharp edges when no texture pack replaces them (`art_sharp.c`), also the two
+  BT2 entries of the main menu. BT3's own art is left alone. `BT3_SHARP_ART=0` turns it off.
 - The BT2 story entry opens BT2's own story menu: `DATA/ZS2US_1.AFS` file 1363, three screens. Its movies convert like the
   tower's; `tools/menus.py` prepares both menus, the guide's voice lines and the
   two modes' own BT2 icons for the main menu from the user's disc. The world map stays left out.
@@ -173,6 +182,10 @@ Kept in `patches/`, on top of Tenkaichi3Decomp commit aec1f8a. `build.py` fetche
   cut off what went over the limit, up to 3.4% of a stretch of BT2's song 1. It now mixes at half level and restores the volume at
   the output. This affects BT3's own music too, and the newest upstream code (checked 2026-12-22) still has it, so it is worth
   reporting to z3xox.
+- **Newer versions of the port:** both patches also fit 0.1.39.6 (checked 2026-12-23), so the port can be updated without redoing
+  them. With both, that version builds, and the two BT2 chapters tried there play through.
+- **Stutters in fights:** version 0.1.38 makes one upload buffer for every texture level and reads a texture pack's files inside the
+  frame. The port fixes both itself from 0.1.39 on, so there is no patch for it here; the way to get it is updating the port.
 
 ## Risks
 

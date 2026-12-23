@@ -91,11 +91,226 @@ index b4145ab..bc88069 100644
  
  /* Element of the third pool of the battle object work block (BtlObjPool3Work.nodes). */
  typedef struct ObjShadow {
+diff --git a/port/src/gs/art_sharp.c b/port/src/gs/art_sharp.c
+new file mode 100644
+index 0000000..d8bef97
+--- /dev/null
++++ b/port/src/gs/art_sharp.c
+@@ -0,0 +1,171 @@
++/*
++ * BT2's menu art, drawn for a 512 x 448 picture, made larger as it is read: smooth outlines in place of blocks when the
++ * picture is shown bigger. Only while one of BT2's menus is up (gPortSharpArt, src/battle/bt2_menu.c) and only for a
++ * texture no texture pack replaces. The enlarged one goes the way of the menu labels' (gs_draw.c, texture_get).
++ *
++ * Lanczos over six texels each way, kept inside the values of the texels around a point so that nothing glows along an
++ * outline, then made steeper between those values. Colours are weighted by their alpha: what lies under a clear texel
++ * does not reach the picture. A few threads share the lines of a texture: a menu opens with a dozen of them at once.
++ * BT3_SHARP_ART=0 switches it off (to compare).
++ */
++#include <math.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <SDL3/SDL.h>
++#include "art_sharp.h"
++
++#define TAPS 6
++#define STEEP 1.5f
++#define PI 3.14159265f
++#define THREADS 8
++
++int gPortSharpArt;
++
++static float lanczos(float x) {
++    x = fabsf(x);
++    if (x < 1e-4f) { return 1.0f; }
++    return x >= 3.0f ? 0.0f : 3.0f * sinf(PI * x) * sinf(PI * x / 3.0f) / (PI * PI * x * x);
++}
++
++static int clampi(int v, int hi) { return v < 0 ? 0 : v > hi ? hi : v; }
++
++uint32_t ArtSharp_Key(void) {
++    static int on = -1;
++    if (on < 0) { on = getenv("BT3_SHARP_ART") == NULL || atoi(getenv("BT3_SHARP_ART")) != 0; }
++    return on && gPortSharpArt ? 0x2C1B3C6Du : 0;
++}
++
++static int clear(const uint8_t *px, int w, int x0, int y0, int x1, int y1) {
++    int x, y;
++    for (y = y0; y < y1; y++) { for (x = x0; x < x1; x++) { if (px[(y * w + x) * 4 + 3] != 0) { return 0; } } }
++    return 1;
++}
++
++/* 1: all of a BT2 menu; 2: this game's main menu, where only the three kinds of sheets added for BT2's modes are meant
++   (src/menu/menu_a.c). Told by what is empty in them: the names' lower half; right of five or four icons of 64 x 64,
++   which reach further down than the bar of the same size. */
++static int wanted(const uint8_t *px, int w, int h) {
++    if (ArtSharp_Key() == 0) { return 0; }
++    if (gPortSharpArt != 2) { return 1; }
++    if (w != 512) { return 0; }
++    return h == 128 ? clear(px, w, 0, 64, 512, 128) : h == 64 && clear(px, w, 320, 0, 512, 64) && !clear(px, w, 0, 40, 256, 64);
++}
++
++typedef struct Work {
++    const uint8_t *px;
++    const float *in;
++    float *wide;
++    uint8_t *out;
++    float (*weight)[TAPS];
++    int w, h, s, part, step;
++} Work;
++
++/* The first step: each line made wider. */
++static void widen(const Work *j, int y) {
++    int x, c, k, w = j->w, s = j->s;
++    const float *row = j->in + (size_t)y * w * 4;
++    for (x = 0; x < w * s; x++) {
++        int base = (2 * x + 1 - s) >= 0 ? (2 * x + 1 - s) / (2 * s) : -1;
++        const float *f = j->weight[x % s];
++        float *o = j->wide + ((size_t)y * w * s + x) * 4, v[4] = {0};
++        for (k = 0; k < TAPS; k++) {
++            const float *t = row + clampi(base + k - 2, w - 1) * 4;
++            for (c = 0; c < 4; c++) { v[c] += t[c] * f[k]; }
++        }
++        for (c = 0; c < 4; c++) { o[c] = v[c]; }
++    }
++}
++
++static float between(float v, float lo, float hi) {
++    float mid = (lo + hi) * 0.5f;
++    v = mid + (v - mid) * STEEP;
++    return v < lo ? lo : v > hi ? hi : v;
++}
++
++/* The second one: a line of the enlarged picture from six of those. */
++static void finish(const Work *j, int y) {
++    int x, c, k, w = j->w, h = j->h, s = j->s, base = (2 * y + 1 - s) >= 0 ? (2 * y + 1 - s) / (2 * s) : -1;
++    const float *f = j->weight[y % s], *line[TAPS];
++    const uint8_t *up = j->px + (size_t)clampi(base, h - 1) * w * 4, *down = j->px + (size_t)clampi(base + 1, h - 1) * w * 4;
++    for (k = 0; k < TAPS; k++) { line[k] = j->wide + (size_t)clampi(base + k - 2, h - 1) * w * s * 4; }
++    for (x = 0; x < w * s; x++) {
++        int bx = (2 * x + 1 - s) >= 0 ? (2 * x + 1 - s) / (2 * s) : -1, l = clampi(bx, w - 1) * 4, r = clampi(bx + 1, w - 1) * 4;
++        const uint8_t *near[4] = {up + l, up + r, down + l, down + r};
++        uint8_t *o = j->out + ((size_t)y * w * s + x) * 4;
++        uint32_t first, other;
++        float v[4] = {0}, lo[4] = {999, 999, 999, 999}, hi[4] = {-1, -1, -1, -1};
++        memcpy(&first, near[0], 4);
++        for (k = 1; k < 4; k++) { memcpy(&other, near[k], 4); if (other != first) { break; } }
++        if (k == 4) { memcpy(o, &first, 4); continue; } /* one colour all round */
++        for (k = 0; k < 4; k++) {
++            for (c = 0; c < 4; c++) {
++                float t = (float)near[k][c];
++                if (c < 3 && near[k][3] == 0) { continue; } /* (a clear texel's colour is nobody's) */
++                lo[c] = t < lo[c] ? t : lo[c];
++                hi[c] = t > hi[c] ? t : hi[c];
++            }
++        }
++        if (hi[3] <= 0.0f) { memcpy(o, &first, 4); continue; }
++        for (k = 0; k < TAPS; k++) { for (c = 0; c < 4; c++) { v[c] += line[k][x * 4 + c] * f[k]; } }
++        if (lo[3] == hi[3]) {
++            for (c = 0; c < 3; c++) { o[c] = (uint8_t)(between(v[c] * 128.0f / v[3], lo[c], hi[c]) + 0.5f); }
++        } else { /* at a see-through edge: the four colours round it, each by its alpha (six give nonsense divided by little) */
++            float fx = ((float)x + 0.5f) / (float)s - 0.5f - (float)bx, fy = ((float)y + 0.5f) / (float)s - 0.5f - (float)base, sum = 0.0f, mix[3] = {0};
++            float part[4] = {(1.0f - fx) * (1.0f - fy), fx * (1.0f - fy), (1.0f - fx) * fy, fx * fy};
++            for (k = 0; k < 4; k++) {
++                part[k] *= (float)near[k][3];
++                sum += part[k];
++                for (c = 0; c < 3; c++) { mix[c] += (float)near[k][c] * part[k]; }
++            }
++            for (c = 0; c < 3; c++) { o[c] = (uint8_t)(mix[c] / sum + 0.5f); }
++        }
++        o[3] = (uint8_t)(between(v[3], lo[3], hi[3]) + 0.5f);
++    }
++}
++
++static int SDLCALL share(void *arg) {
++    const Work *j = arg;
++    int y, n = j->step == 0 ? j->h : j->h * j->s;
++    for (y = n * j->part / THREADS; y < n * (j->part + 1) / THREADS; y++) { if (j->step == 0) { widen(j, y); } else { finish(j, y); } }
++    return 0;
++}
++
++uint8_t *ArtSharp_Enlarge(const uint8_t *px, int w, int h, int pictureScale, int *ow, int *oh) {
++    int s = pictureScale < 4 ? pictureScale : 4, c, k, p, step;
++    float weight[4][TAPS], *in, *wide;
++    uint8_t *out;
++    if (!wanted(px, w, h) || w * h > 512 * 512 || w < 4 || h < 4) { return NULL; }
++    if (w * h > 256 * 256 && s > 2) { s = 2; }
++    if (s < 2) { return NULL; }
++    in = malloc((size_t)w * h * 4 * sizeof(float));
++    wide = malloc((size_t)w * s * h * 4 * sizeof(float));
++    out = malloc((size_t)w * s * h * s * 4);
++    if (in == NULL || wide == NULL || out == NULL) { free(in); free(wide); free(out); return NULL; }
++    for (p = 0; p < s; p++) { /* the point's place between two texel centres */
++        float at = ((float)p + 0.5f) / (float)s - 0.5f, sum = 0.0f;
++        at -= floorf(at);
++        for (k = 0; k < TAPS; k++) { sum += weight[p][k] = lanczos((float)(k - 2) - at); }
++        for (k = 0; k < TAPS; k++) { weight[p][k] /= sum; }
++    }
++    for (k = 0; k < w * h; k++) {
++        float a = (float)px[k * 4 + 3];
++        for (c = 0; c < 3; c++) { in[k * 4 + c] = (float)px[k * 4 + c] * a / 128.0f; }
++        in[k * 4 + 3] = a;
++    }
++    for (step = 0; step < 2; step++) {
++        Work job[THREADS];
++        SDL_Thread *t[THREADS];
++        for (k = 0; k < THREADS; k++) {
++            Work j = {px, in, wide, out, weight, w, h, s, k, step};
++            job[k] = j;
++            t[k] = k > 0 && w * h > 32 * 32 ? SDL_CreateThread(share, "menu art", &job[k]) : NULL;
++        }
++        for (k = 0; k < THREADS; k++) { if (t[k] != NULL) { SDL_WaitThread(t[k], NULL); } else { share(&job[k]); } }
++    }
++    free(in);
++    free(wide);
++    *ow = w * s;
++    *oh = h * s;
++    return out;
++}
+diff --git a/port/src/gs/art_sharp.h b/port/src/gs/art_sharp.h
+new file mode 100644
+index 0000000..a08a3a6
+--- /dev/null
++++ b/port/src/gs/art_sharp.h
+@@ -0,0 +1,8 @@
++/* BT2's menu art made larger as it is read (art_sharp.c). */
++#ifndef PORT_GS_ART_SHARP_H
++#define PORT_GS_ART_SHARP_H
++#include <stdint.h>
++uint32_t ArtSharp_Key(void); /* 0 while it is off */
++/* w x h texels R, G, B, A as the GS has them, or NULL when this one is left as it is. The caller frees it. */
++uint8_t *ArtSharp_Enlarge(const uint8_t *px, int w, int h, int pictureScale, int *ow, int *oh);
++#endif
 diff --git a/port/src/gs/gs_draw.c b/port/src/gs/gs_draw.c
-index 1c246c3..3106b57 100644
+index 1c246c3..1729239 100644
 --- a/port/src/gs/gs_draw.c
 +++ b/port/src/gs/gs_draw.c
-@@ -1813,6 +1813,9 @@ SDL_Window *GsDraw_WindowCreate(int opengl) {
+@@ -20,6 +20,7 @@
+ #include <string.h>
+ #include <time.h>
+ #include <SDL3/SDL.h>   /* the one window both back ends share */
++#include "art_sharp.h"  /* BT2's menu art made larger */
+ #include "gs_internal.h"
+ #include "gs_draw.h"
+ #include "ui.h"         /* PortVideo and the window helpers */
+@@ -404,6 +405,7 @@ static GsTex texture_get(int ctx) {
+     if (bits <= 8) {
+         gen = (gen ^ clut_hash(cbp, cpsm, bits == 8 ? 256 : 16)) * 16777619u;
+     }
++    gen ^= ArtSharp_Key(); /* a BT2 menu is up */
+     /* Font replacements follow their settings and resolution. A new label catalog also refreshes cached Battle
+        texture identities when the artwork is still on "Original". */
+     gen ^= MenuText_TexKey((int)tw, (int)th, bits <= 8, (int)tbp, (int)cbp, MenuText_RasterScale(SCALE));
+@@ -510,6 +512,7 @@ static GsTex texture_get(int ctx) {
+         uint8_t *text = MenuText_RenderGlyphs((uint8_t *)px, (int)tw, (int)th, (int)tbp, (int)cbp, textScale, &mw, &mh);
+         sharedText = text != NULL;
+         if (text == NULL) { text = MenuText_Render((uint8_t *)px, (int)tw, (int)th, bits <= 8, textScale, &mw, &mh); }
++        if (text == NULL) { text = ArtSharp_Enlarge((uint8_t *)px, (int)tw, (int)th, SCALE, &mw, &mh); }
+         if (text != NULL) {
+             free(px);
+             px = (uint32_t *)text;
+@@ -1813,6 +1816,9 @@ SDL_Window *GsDraw_WindowCreate(int opengl) {
          fprintf(stderr, "bt3: BT3_DISPLAY=%d: there are %d displays\n", pick, count);
      }
      SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, sFullscreen);
@@ -105,7 +320,7 @@ index 1c246c3..3106b57 100644
      sWindow = SDL_CreateWindowWithProperties(props);
      SDL_DestroyProperties(props);
      SDL_free(displays);
-@@ -4409,6 +4412,11 @@ static void skip_decide(void) {
+@@ -4409,6 +4415,11 @@ static void skip_decide(void) {
      }
  }
  
@@ -117,7 +332,7 @@ index 1c246c3..3106b57 100644
  void GsGpu_FrameEnd(void) {
      sInGlowChain = 0; /* (a chain is always within one frame) */
      if (gPortResim) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */
-@@ -4463,6 +4471,11 @@ void GsGpu_FrameEnd(void) {
+@@ -4463,6 +4474,11 @@ void GsGpu_FrameEnd(void) {
              sInterpSteps = (interp_steps() < sInterpCap ? interp_steps() : sInterpCap) * (int)blanks / 2;
              sInterpTickNs = (uint64_t)blanks * Port_BlankNs();
          }
@@ -578,10 +793,10 @@ index 909ac29..cf717d4 100644
 +}
 diff --git a/port/src/plat_story.c b/port/src/plat_story.c
 new file mode 100644
-index 0000000..76dd754
+index 0000000..d37c193
 --- /dev/null
 +++ b/port/src/plat_story.c
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,82 @@
 +/* What src/battle/bt2_story.c (BT2's story) needs of the host. */
 +#include <stdio.h>
 +#include <stdlib.h>
@@ -620,6 +835,12 @@ index 0000000..76dd754
 +
 +/* BT2_STORY_FAST=1 (testing): a line of a scene lasts 40 frames, whatever its voice. */
 +int Port_Bt2Fast(void) { return getenv("BT2_STORY_FAST") != NULL; }
++
++/* A chapter started by BT2_STORY has no save loaded: it is written only where a test keeps its own saves. */
++int Port_Bt2MaySave(void) { return getenv("BT2_STORY") == NULL || getenv("BT3_SAVES") != NULL; }
++
++/* BT2_STORY_SKIP=<frames> (testing): START that long into every scene; -1 = never. */
++int Port_Bt2SkipAt(void) { return getenv("BT2_STORY_SKIP") != NULL ? atoi(getenv("BT2_STORY_SKIP")) : -1; }
 +
 +/* Testing: BT2_TOWER_TEST=1 chooses the tower's first course and a fighter without a controller. */
 +int Port_Bt2Pick(void) { return getenv("BT2_TOWER_TEST") != NULL; }
@@ -905,10 +1126,10 @@ index 0000000..d82df16
 +#endif
 diff --git a/src/battle/bt2_menu.c b/src/battle/bt2_menu.c
 new file mode 100644
-index 0000000..f008dfb
+index 0000000..ece4148
 --- /dev/null
 +++ b/src/battle/bt2_menu.c
-@@ -0,0 +1,1194 @@
+@@ -0,0 +1,1212 @@
 +#include "common.h"
 +#include "menu/menu_n.h"
 +#include "sys/pad.h"
@@ -917,6 +1138,9 @@ index 0000000..f008dfb
 +extern void Bt2Story_StartPart(s32 scene); /* bt2_story.c */
 +extern s32 Bt2Story_Next(void);
 +extern s32 Bt2Story_Won(void);
++extern void Bt2Story_SaveGame(void);
++extern s32 Voice_IsStopped(s32 voice);
++extern s32 Bt2Story_CpuLevel(s32 rating, s32 level);
 +extern void TextBox_SetColor(MTextBox *box, u32 rgba);
 +extern void TextBox_SetColor2(MTextBox *box, u32 rgba);
 +extern s32 BtlScript_GetVoiceFile(s32 line);
@@ -952,9 +1176,11 @@ index 0000000..f008dfb
 +    return (u8 *)MTEX(res, image);
 +}
 +
++extern int gPortSharpArt; /* port/src/gs/art_sharp.c */
 +static void open_screen(s32 menu, s32 screen, const s8 *movies, s32 count, const Bt2Slot *slots, s32 slotCount) {
 +    s32 i;
 +    memset(&sScr, 0, sizeof(sScr));
++    gPortSharpArt = 1;
 +    sScr.res = File_LoadSync(BT2_MENU_FILE(menu, screen), NULL, 0);
 +    for (i = 0; i < slotCount; i++) { sScr.tex[slots[i].movie][slots[i].slot] = part_tex(slots[i].part, slots[i].image); }
 +    sScr.count = count;
@@ -966,6 +1192,7 @@ index 0000000..f008dfb
 +
 +static void close_screen(void) {
 +    s32 i;
++    gPortSharpArt = 0;
 +    for (i = 0; i < sScr.count; i++) { Flash_Destroy(&sScr.movie[i]); }
 +    Heap_Free(sScr.res);
 +    memset(&sScr, 0, sizeof(sScr));
@@ -1348,7 +1575,7 @@ index 0000000..f008dfb
 +    line(f, "mc_da_5_dummy", 6, 0, first + sMenu.chapter, &sMenu.lastName);
 +    show(f, "mc_da5_cleamark", sDone.part[first + sMenu.chapter] > sMenu.level);
 +    for (i = 0, k = 0; i < PARTS; i++) { k += sDone.part[i] != 0; }
-+    k = k * 100 / PARTS;
++    k = k > 0 && k * 100 < PARTS ? 1 : k * 100 / PARTS; /* (the first ones are less than one in a hundred) */
 +    for (i = 0; i < 3; i++) { /* the achievement ratio: ones, tens, hundreds */
 +        sprintf(name, "mc_achievementrate_number_%d", i);
 +        digit(f, name, (s32 (*)[5])MPACK_AT(sScr.res, 3), k / (i == 0 ? 1 : i == 1 ? 10 : 100) % 10);
@@ -1373,7 +1600,7 @@ index 0000000..f008dfb
 +static s32 run_story(const s32 *script) {
 +    static s32 *text;
 +    MFlash *f;
-+    s32 i, press, by, n, wait = 0, frame = 0, result = -2;
++    s32 i, press, by, n, wait = 0, frame = 0, result = -2, leave = 0;
 +    MTexRes *bg;
 +    open_screen(1, 0, kStoryMovies, 2, kStorySlots, sizeof(kStorySlots) / sizeof(kStorySlots[0]));
 +    f = &sScr.movie[1];
@@ -1411,6 +1638,13 @@ index 0000000..f008dfb
 +        frame++;
 +        if (ColorFade_IsFadingOut()) { continue; }
 +        if (ColorFade_IsOutDone()) { break; }
++        if (leave > 0) { /* the level is chosen: Goku says his line first; a button cuts it short */
++            if (--leave == 0 || (leave < 170 && Voice_IsStopped(0)) || (leave < 170 && (gPad[0].gamePressed & 0x200))) {
++                leave = 0;
++                ColorFade_StartOut(0, 0, 0, 0x14);
++            }
++            continue;
++        }
 +        if (wait > 0) {
 +            if (--wait == 0 && sMenu.page == MENU_CHAPTER) { Flash_GotoLabel(f, "fr_da_4", 1); }
 +            continue;
@@ -1443,7 +1677,8 @@ index 0000000..f008dfb
 +                say(29, 1);
 +            } else {
 +                result = kEpisodeFirst[sMenu.list[sMenu.cursor]] + sMenu.chapter;
-+                ColorFade_StartOut(0, 0, 0, 0x14);
++                say(32, 1);
++                leave = 180;
 +            }
 +        } else if (sMenu.page == MENU_CHAPTER) {
 +            by = press & 8 ? -1 : press & 4 ? 1 : 0;
@@ -1800,7 +2035,7 @@ index 0000000..f008dfb
 +        s32 *r = row[battle->row[i]];
 +        foe[i] = r[0];
 +        outfit[i] = r[1];
-+        cpu[i] = r[3 + 9 * sRun.level];
++        cpu[i] = Bt2Story_CpuLevel(r[3], sRun.level);
 +    }
 +    foes = battle->foes;
 +    stage = battle->stage - 1;
@@ -2029,6 +2264,7 @@ index 0000000..f008dfb
 +    fade_away(bg);
 +    Gfx_EndFrame(1);
 +    close_screen();
++    if (won) { Bt2Story_SaveGame(); }
 +}
 +
 +s32 Bt2Menu_Tower(void) {
@@ -2100,15 +2336,18 @@ index 0000000..f008dfb
 +
 +/* Testing: the story menu, played by a list of buttons. */
 +void Bt2Menu_ShowStory(void) {
-+    static const s32 keys[64] = {0, 0, 2, 0, 2, 0, 1, 1, 0, 0x200, 0, 0, 4, 4, 4, 4, 4, 0, 4, 0, 0x200, 0, 2, 0, 0x400, 0, 0x400, 0, 0x400};
++    static const s32 keys[64] = {0, 0, 2, 0, 2, 0, 1, 1, 0, 0x200, 0, 0, 4, 4, 4, 4, 4, 0, 4, 0, 0x200, 0, 2, 0, 0x400, 0, 0x400, 0, 0x400,
++        [40] = 0, 0, 0x200, 0, 0x200, 0, 2, 0, 0x200}; /* (from 40: up to a chosen level) */
++    Port_Bt2Load(&sDone, sizeof(sDone));
++    if (Port_Bt2Pick()) { Port_Bt2Log("menu: the chosen part", run_story(keys + 40), 0); return; }
 +    run_story(keys);
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..7a8a956
+index 0000000..70d7b86
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,1109 @@
+@@ -0,0 +1,1153 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2150,6 +2389,7 @@ index 0000000..7a8a956
 +extern void Heap_Free(void *p);
 +extern s32 Port_Bt2Button(void); /* port/src/plat_story.c: cross pressed on pad 1 */
 +extern s32 Port_Bt2English(s32 game); /* the voices: 1 = English */
++extern s32 Port_Bt2SkipAt(void); /* testing: skip each scene at this frame, -1 = no */
 +extern s32 Port_Bt2Test(void);   /* testing: 1 = win the fight, 2 = lose it */
 +extern void BtlCtrl_LowerHp(s32 side, s32 member, f32 percent);
 +extern void Port_Bt2Log(const char *what, int a, int b);
@@ -2250,6 +2490,9 @@ index 0000000..7a8a956
 +#define RULE_LOSS_GOES_ON 3 /* a lost fight carries the story on as well */
 +
 +#define BEGIN(p) ((p) == GSC_PHASE_BEGIN || (p) == GSC_PHASE_BEGIN_ABORT)
++/* The scene is being skipped: all that is left of it runs in one frame. Nobody is moved and the camera stays, or the
++   last places and poses are seen all at once, characters inside each other, while the picture fades out. */
++#define SKIPPED(p) if ((p) == GSC_PHASE_BEGIN_ABORT) { return 1; }
 +static s32 Cmd_Map(s32 phase, void *w) {
 +    if (BEGIN(phase)) { sStory.map = Gsc_GetInt(); }
 +    return 1;
@@ -2413,6 +2656,10 @@ index 0000000..7a8a956
 +/* -e stage music time rule team -i zeni item item -c file ? ? (level, seven items) x 3 difficulties */
 +static s32 sLevel; /* the game level chosen in the story menu, 0..2 */
 +void Bt2Story_SetLevel(s32 level) { sLevel = level; }
++/* BT2 rates its opponents 0..4 for each game level (all 4 at the third); this game's computer has 30 levels, its own
++   settings are 0, 6, 13, 21 and 29. The rating of the first game level says who is stronger than whom, and each game
++   level adds a step: 0..12, 5..17, 10..22. BT2's own third level would be 29 for everybody. */
++s32 Bt2Story_CpuLevel(s32 rating, s32 level) { return (rating < 0 ? 0 : rating > 4 ? 4 : rating) * 3 + level * 5; }
 +static s32 Cmd_Fight(s32 phase, void *w) {
 +    s32 stage, bgm, time, i, n, rule, mates;
 +    s32 file[5], level[5], mine[5];
@@ -2433,8 +2680,7 @@ index 0000000..7a8a956
 +    for (n = 0; n < 5 && Gsc_FindOptionN('c', n); n++) {
 +        file[n] = Gsc_GetInt();
 +        Gsc_GetInt(); Gsc_GetInt();
-+        for (i = 0; i < 8 * sLevel; i++) { Gsc_GetInt(); } /* (a computer level and seven items for each game level) */
-+        level[n] = Gsc_GetInt();
++        level[n] = Bt2Story_CpuLevel(Gsc_GetInt(), sLevel); /* (then seven items, and both again for the other game levels) */
 +        Port_Bt2Log("game level, computer level", sLevel, level[n]);
 +    }
 +    Battle_ClearWork();
@@ -2536,6 +2782,7 @@ index 0000000..7a8a956
 +static s32 Cmd_Place(s32 phase, void *w) {
 +    Vec4 pos, rot;
 +    s32 who;
++    SKIPPED(phase)
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        pos.x = Gsc_GetFloat(); pos.y = Gsc_GetFloat(); pos.z = Gsc_GetFloat(); pos.w = 1.0f;
@@ -2550,6 +2797,7 @@ index 0000000..7a8a956
 +
 +static s32 Cmd_Show(s32 phase, void *w) {
 +    s32 who, on;
++    SKIPPED(phase)
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        on = Gsc_GetInt();
@@ -2564,6 +2812,7 @@ index 0000000..7a8a956
 +
 +static s32 Cmd_Move(s32 phase, void *w) {
 +    s32 *work = w, who, type, loop;
++    SKIPPED(phase)
 +    if (BEGIN(phase)) {
 +        who = Gsc_GetInt();
 +        type = Gsc_GetInt();
@@ -2576,7 +2825,7 @@ index 0000000..7a8a956
 +        }
 +        Bt2Cast_Show(work[0], 1);
 +        play_extra(who, type, loop);
-+        return phase == GSC_PHASE_BEGIN_ABORT || loop || !Gsc_FindOption('w');
++        return loop || !Gsc_FindOption('w');
 +    }
 +    return phase == GSC_PHASE_UPDATE && !Bt2Cast_IsPlaying(work[0]);
 +}
@@ -2586,12 +2835,13 @@ index 0000000..7a8a956
 +    BtlScriptCam *cam = &gBtlScript.cam;
 +    Vec4 pos, rot, from, fromRot;
 +    s32 i;
++    SKIPPED(phase)
 +    if (BEGIN(phase)) {
 +        cam->active = 0; cam->time = 0; cam->index = 0;
 +        pos.x = Gsc_GetFloat(); pos.y = Gsc_GetFloat(); pos.z = Gsc_GetFloat(); pos.w = 1.0f;
 +        to_stage(&pos);
 +        rot.x = DEG2RAD(Gsc_GetFloat()); rot.y = DEG2RAD(Gsc_GetFloat()); rot.z = DEG2RAD(Gsc_GetFloat()); rot.w = 1.0f;
-+        if (phase == GSC_PHASE_BEGIN_ABORT || !Gsc_FindOption('l')) {
++        if (!Gsc_FindOption('l')) {
 +            Port_Bt2Cut();
 +            sView.pos = pos; sView.rot = rot; sView.fixed = 1;
 +            aim_camera();
@@ -2617,7 +2867,7 @@ index 0000000..7a8a956
 +}
 +
 +static s32 Cmd_Shake(s32 phase, void *w) {
-+    if (BEGIN(phase)) { BtlFacade_ShakeCamera(Gsc_GetFloat()); }
++    if (BEGIN(phase)) { BtlFacade_ShakeCamera(phase == GSC_PHASE_BEGIN_ABORT ? 0.0f : Gsc_GetFloat()); }
 +    return 1;
 +}
 +
@@ -2801,9 +3051,28 @@ index 0000000..7a8a956
 +    return BtlScriptCmd_FadeIn(phase, w);
 +}
 +
-+static s32 sReadFrames; /* the least time the line on screen stays; without a voice a second and a half and 15 letters a second */
++static s32 sReadFrames; /* the least time the line on screen stays; without a voice a second and 20 letters a second */
 +
 +#define AFTER_VOICE 150
++/* A camera glide under a line ends with the line: many of BT2's shots start at the feet and end on the face, and take far
++   longer than the words. Up to three times as fast; what is still left then may hold the line for PAN_HOLD frames. */
++#define PAN_HOLD 25
++static s32 sPanHeld;
++static f32 sPanFitted; /* the glide's length as it was left here: another one is a new glide */
++static void fit_camera(f32 seconds) {
++    BtlScriptCam *cam = &gBtlScript.cam;
++    f32 total = cam->key[1].time, done, left;
++    if (!cam->active || cam->index != 0 || total <= 0.0f || total == sPanFitted) { return; }
++    sPanHeld = 0;
++    sPanFitted = total;
++    done = (f32)cam->time / (total * 300.0f);
++    left = total * (1.0f - done);
++    if (done >= 1.0f || left <= seconds) { return; }
++    if (seconds < left / 3.0f) { seconds = left / 3.0f; }
++    cam->key[1].time = sPanFitted = seconds / (1.0f - done);
++    cam->time = (s32)(done * cam->key[1].time * 300.0f);
++    Port_Bt2Log("camera glide shortened, tenths: from, to", (s32)(left * 10.0f), (s32)(seconds * 10.0f));
++}
 +static s32 Cmd_Say(s32 phase, void *w) {
 +    s32 *work = w, voice;
 +    if (phase == GSC_PHASE_BEGIN) {
@@ -2820,13 +3089,16 @@ index 0000000..7a8a956
 +            u16 *t = (u16 *)BtlScript_GetText(work[0]);
 +            s32 len = 0;
 +            while (t[len] != 0) { len++; }
-+            sReadFrames = voice >= 0 ? 20 + len : 45 + len * 2;
++            sReadFrames = voice >= 0 ? 20 + len : 30 + len * 3 / 2;
 +        }
 +        if (voice >= 0) {
 +            s32 file = BT2_FILE(voice) + (Port_Bt2English(BtlScript_GetVoiceFile(0) - BtlScript_GetStory() * 300 >= 0x47E0) ? BT2_VOICE_EN : 0);
 +            read_lips(file);
 +            Voice_PlayDefault(0, file);
 +        }
++        work[3] = voice >= 0 && sLip.count > 0 && sLip.count / 2 > sReadFrames ? sLip.count / 2 : sReadFrames; /* how long the line lasts */
++        sPanHeld = 0;
++        sPanFitted = 0.0f;
 +        Port_Bt2Log("line, voice", work[0], voice);
 +        Port_Bt2Log("line, least frames", work[0], sReadFrames);
 +        return 0;
@@ -2835,12 +3107,10 @@ index 0000000..7a8a956
 +        if (++work[2] > 5 && Port_Bt2Button()) { return 1; }
 +        if (Port_Bt2Fast() && work[2] > 40 && !gBtlScript.cam.active) { Voice_Stop(0); return 1; }
 +        move_mouth(work[0], lip_step());
++        fit_camera(work[3] > work[2] + 10 ? (work[3] - work[2]) / 30.0f : 0.33f); /* (a glide often starts just after its line) */
 +        if (Voice_IsStopped(0)) { work[1] -= 10; }
-+        if (gBtlScript.cam.active) { /* many shots start at the feet and end on the face: let them, and look at it for a moment */
-+            if (work[1] < AFTER_VOICE) { work[1] = AFTER_VOICE; }
-+            return 0;
-+        }
-+        return work[1] <= 0 && work[2] >= sReadFrames;
++        if (work[1] > 0 || work[2] < sReadFrames) { return 0; }
++        return !gBtlScript.cam.active || ++sPanHeld > PAN_HOLD;
 +    }
 +    if (phase == GSC_PHASE_END || phase == GSC_PHASE_BEGIN_ABORT) {
 +        move_mouth(work[0], 0);
@@ -3089,6 +3359,17 @@ index 0000000..7a8a956
 +extern void *gMenuArc2;
 +extern void *File_LoadSync(s32 id, void *buf, s32 arg);
 +
++/* The money and all else go to the memory card, as after a story fight of this game (it asks nothing by itself). */
++extern s32 HistSave_Run(s32 section);
++extern s32 Port_Bt2MaySave(void);
++void Bt2Story_SaveGame(void) {
++    s32 own = gMenuArc2 == NULL;
++    if (!Port_Bt2MaySave()) { return; }
++    if (own) { gMenuArc2 = File_LoadSync(gProgress->baseFile + 0xC, NULL, 0); }
++    HistSave_Run(4);
++    if (own) { Heap_Free(gMenuArc2); gMenuArc2 = NULL; }
++    Port_Bt2Log("saved to the memory card", 0, 0);
++}
 +static void start_scene(s32 scene) {
 +    Battle_ClearWork();
 +    BattleSetup_SetScript(BT2_FILE(scene) - 0x1FF);
@@ -3103,6 +3384,7 @@ index 0000000..7a8a956
 +    if (gMenuArc2 == NULL) { gMenuArc2 = File_LoadSync(gProgress->baseFile + 0xC, NULL, 0); }
 +    Port_Bt2Log("result: won, money", won, sPart.money);
 +    HistResult_Run(3);
++    if (won) { Bt2Story_SaveGame(); }
 +    Heap_Free(gMenuArc2);
 +    gMenuArc2 = NULL;
 +    sPart.state = PART_NONE;
@@ -3203,6 +3485,7 @@ index 0000000..7a8a956
 +    }
 +    if (Bt2Story_InScene()) { show_fighters(0); }
 +    if (sStory.active && !sStory.begun && !sStory.started) { sStory.begun = 1; begin_scene(); }
++    if (sStory.active && !sStory.started && sStory.begun++ == Port_Bt2SkipAt()) { Port_Bt2Log("skipped at line", sStory.line, 0); Bt2Story_Skip(); }
 +    if (!sStory.active || sStory.started || Gsc_IsTaskAlive(task)) { return; }
 +    sStory.started = 1;
 +    BtlFacade_ShakeCamera(0.0f);
@@ -3343,7 +3626,7 @@ index 3c2b2a4..d028060 100644
              return 5;
          }
 diff --git a/src/menu/menu_a.c b/src/menu/menu_a.c
-index 55cbf4b..60586c6 100644
+index 55cbf4b..2081d73 100644
 --- a/src/menu/menu_a.c
 +++ b/src/menu/menu_a.c
 @@ -35,7 +35,12 @@ MainMenu *gMainMenu = NULL;
@@ -3360,12 +3643,13 @@ index 55cbf4b..60586c6 100644
  
  /* A label sheet's pixels are stored the way the GS keeps 8-bit textures (in blocks): where pixel (x, y) is. */
  static s32 PortMainMenu_PixelAt(s32 x, s32 y) {
-@@ -77,9 +82,72 @@ static s32 PortMainMenu_WriteDisc(u8 *tex, s32 row, s32 lit) {
+@@ -77,9 +82,73 @@ static s32 PortMainMenu_WriteDisc(u8 *tex, s32 row, s32 lit) {
      }
      return 1;
  }
 +/* The two label sheets of a plate state and the third one behind them. */
 +static u8 *sBt2Sheets[2];
++extern int gPortSharpArt; /* port/src/gs/art_sharp.c */
 +static void PortMainMenu_Bt2Sheet(s32 slot, s32 lit) {
 +    u8 *old = gMainMenu->tex[slot], *tex, *px;
 +    s32 size = 0x60 + 512 * 128 + 0x40;
@@ -3433,7 +3717,7 @@ index 55cbf4b..60586c6 100644
  #define MAINMENU_VOICED(item) 1
  #endif
  
-@@ -210,6 +278,7 @@ void MainMenu_Init(s32 section) {
+@@ -210,6 +279,7 @@ void MainMenu_Init(s32 section) {
          if (i == 4 && !Port_NetMenuListed()) {
              continue;
          }
@@ -3441,7 +3725,7 @@ index 55cbf4b..60586c6 100644
          if (i == MAINMENU_TBO) { /* (listed after Dragon Net Battle, below: not again at the end) */
              continue;
          }
-@@ -223,6 +292,7 @@ void MainMenu_Init(s32 section) {
+@@ -223,6 +293,7 @@ void MainMenu_Init(s32 section) {
          }
          gMainMenu->items[gMainMenu->itemCount++] = i;
  #ifdef PORT
@@ -3449,21 +3733,23 @@ index 55cbf4b..60586c6 100644
          if (i == (Port_NetMenuListed() ? 4 : 3)) {
              gMainMenu->items[gMainMenu->itemCount++] = MAINMENU_TBO;
          }
-@@ -234,6 +304,9 @@ void MainMenu_Init(s32 section) {
+@@ -234,6 +305,10 @@ void MainMenu_Init(s32 section) {
          PortMainMenu_WriteRuns(gMainMenu->tex[8] + 0x40, 3, sPortTboOff, sizeof(sPortTboOff) / sizeof(sPortTboOff[0]));
          PortMainMenu_WriteRuns(gMainMenu->tex[12] + 0x40, 3, sPortTboOn, sizeof(sPortTboOn) / sizeof(sPortTboOn[0]));
      }
 +    PortMainMenu_Bt2Icons();
++    gPortSharpArt = 2;
 +    PortMainMenu_Bt2Sheet(8, 0);
 +    PortMainMenu_Bt2Sheet(12, 1);
  #endif
      gMainMenu->top = gMainMenu->itemCount - 1;
      for (i = 0; i < gMainMenu->itemCount; i++) {
-@@ -264,6 +337,13 @@ void MainMenu_Term(void) {
+@@ -264,6 +339,14 @@ void MainMenu_Term(void) {
      for (i = 0; i < MAINMENU_FLASH_NUM; i++) {
          Flash_Destroy(&gMainMenu->flash[i]);
      }
 +#ifdef PORT
++    gPortSharpArt = 0;
 +    for (i = 0; i < 2; i++) {
 +        if (sBt2Sheets[i] != NULL) { Heap_Free(sBt2Sheets[i]); sBt2Sheets[i] = NULL; }
 +    }
@@ -3473,7 +3759,7 @@ index 55cbf4b..60586c6 100644
      if (gMainMenu->res != NULL) {
          Heap_Free(gMainMenu->res);
          gMainMenu->res = NULL;
-@@ -322,15 +402,18 @@ void MainMenu_Draw(void) {
+@@ -322,15 +405,18 @@ void MainMenu_Draw(void) {
              item = gMainMenu->items[(gMainMenu->top + i) % gMainMenu->itemCount];
              uv.x0 = 0;
              uv.x1 = 0x200;
@@ -3495,7 +3781,7 @@ index 55cbf4b..60586c6 100644
              uv.x0 = (MM_ICON(item) % 4) * 0x40;
              uv.y0 = (MM_ICON(item) / 4) * 0x40;
              uv.x1 = uv.x0 + 0x40;
-@@ -344,9 +427,10 @@ void MainMenu_Draw(void) {
+@@ -344,9 +430,10 @@ void MainMenu_Draw(void) {
              Flash_FindLabel(flash, name, "mc_icon_play", &ref);
              Flash_ClipSetUv(flash, &ref, &uv);
              Flash_ClipSetTex(flash, &ref, MM_ICON(item) / 10);
@@ -3507,7 +3793,7 @@ index 55cbf4b..60586c6 100644
              }
          }
      }
-@@ -355,14 +439,17 @@ void MainMenu_Draw(void) {
+@@ -355,14 +442,17 @@ void MainMenu_Draw(void) {
          item = gMainMenu->items[gMainMenu->extra];
          uv.x1 = 0x200;
          uv.x0 = 0;
@@ -3528,7 +3814,7 @@ index 55cbf4b..60586c6 100644
          uv.x0 = (MM_ICON(item) % 4) * 0x40;
          uv.y0 = (MM_ICON(item) / 4) * 0x40;
          uv.x1 = uv.x0 + 0x40;
-@@ -376,6 +463,7 @@ void MainMenu_Draw(void) {
+@@ -376,6 +466,7 @@ void MainMenu_Draw(void) {
          Flash_FindLabel(flash, "mc_menu_plate_7", "mc_icon_play", &ref);
          Flash_ClipSetUv(flash, &ref, &uv);
          Flash_ClipSetTex(flash, &ref, MM_ICON(item) / 10);
@@ -3536,7 +3822,7 @@ index 55cbf4b..60586c6 100644
      }
  
      for (i = 0; i < 2; i++) {
-@@ -572,6 +660,12 @@ void MainMenu_Input(s32 *result) {
+@@ -572,6 +663,12 @@ void MainMenu_Input(s32 *result) {
              MAINMENU_COUNT();
              MAINMENU_CHOOSE(MPROG_MODE_PORT_SCREEN);
              break;
