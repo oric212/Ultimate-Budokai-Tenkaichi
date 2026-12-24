@@ -413,8 +413,10 @@ which would replace the merged game with the plain port.
 ### `0001-music-distortion.patch`
 
 The port added the music's left and right channels at full level and cut off what went over the limit, up to 3.4% of a stretch of
-BT2's song 1. It now mixes at half level and restores the volume at the output. BT3's own music has the same problem, and the newest
-upstream code (checked 2026-12-22) still has it, so it is worth reporting to z3xox.
+BT2's song 1. It now mixes at half level and restores the volume at the output. BT3's own music has the same problem: 20 of its 30
+stereo tracks go over the limit. Offered to z3xox on 2026-12-24 as
+[pull request 312](https://github.com/z3xox/Tenkaichi3Decomp/pull/312). Once it is in a release we move to, drop that part here and
+keep only `Port_AdxPosition`, which BT2's story needs to move the mouths.
 
 ### `0002-bt2-story.patch`
 
