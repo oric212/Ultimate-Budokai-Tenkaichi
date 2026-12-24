@@ -61,11 +61,11 @@ We made the final beam struggle between Gohan and Cell more anime accurate than 
 
 | Budokai Tenkaichi 2 | This version |
 | :---: | :---: |
-| <img src="assets/gohan-vs-cell/cell-beam-bt2.jpg" alt="Cell fires his Kamehameha, in BT2"> | <img src="assets/gohan-vs-cell/cell-beam-remake.jpg" alt="Cell fires his Kamehameha, in this version"> |
-| <img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"> | <img src="assets/gohan-vs-cell/dome-remake.jpg" alt="The beams meet in a dome of light, in this version"> |
-| <img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"> | <img src="assets/gohan-vs-cell/father-son-remake.jpg" alt="Goku and Gohan fire together, in this version"> |
-| <img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"> | <img src="assets/gohan-vs-cell/last-push-remake.jpg" alt="Gohan's last push, in this version"> |
-| <img src="assets/gohan-vs-cell/cell-bt2.jpg" alt="Cell is defeated, in BT2"> | <img src="assets/gohan-vs-cell/cell-remake.jpg" alt="Cell is defeated, in this version"> |
+| <img src="assets/gohan-vs-cell/cell-beam-bt2.jpg" alt="Cell fires his Kamehameha, in BT2"> | <img src="assets/gohan-vs-cell/cell-beam-v3.jpg" alt="Cell fires the Solar Kamehameha, in this version"> |
+| <img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"> | <img src="assets/gohan-vs-cell/dome-v3.jpg" alt="The beams meet in a dome of light, in this version"> |
+| <img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"> | <img src="assets/gohan-vs-cell/father-son-v3.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"> |
+| <img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"> | <img src="assets/gohan-vs-cell/last-push-v3.jpg" alt="Gohan's last push, in this version"> |
+| <img src="assets/gohan-vs-cell/cell-bt2.jpg" alt="Cell is defeated, in BT2"> | <img src="assets/gohan-vs-cell/cell-v3.jpg" alt="Cell is defeated, in this version"> |
 
 ## How it works
 

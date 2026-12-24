@@ -280,22 +280,23 @@ the anime than BT2's (asked for 2026-12-23 and 24). Side-by-side pictures are in
 
 | | BT2 | This version |
 | --- | --- | --- |
-| Beams | Mostly white, with thin blue trails | Wide and blue all the way. Cell's is thicker than at first, with a burst of light at his palm |
+| Beams | Mostly white, with thin blue trails | BT3's own attacks: Cell fires the Solar Kamehameha, Gohan the Father-Son Kamehameha. Wide and blue all the way, with a burst of light at the palms |
 | Goku and Gohan's shots | The first begins in white light, and a burst hides most of both | The same white beginning. The beam leaves to the upper left and fades softly into the ground below. Goku's face stays clear and his hands are lost in the light, except in the "NOW!" shot, where nothing lies over them |
-| Where they meet | A white burst and a turning disc of light | A dome of light, white inside and blue towards the rim, that fades into sky and ground |
+| Where they meet | A white burst and a turning disc of light | A dome of light in the beams' own colors, from white over cyan to deep blue. The beams run into it without a seam |
 | Sky | Orange, as before the struggle | Darker, with the beams' light on the ground and the fighters |
 | Distance | As in the animations | Gohan, with Goku behind him, and Cell each stand 30 units further out, and the camera follows |
-| Charging up | An aura | A golden aura, a glow and lightning. Gohan's is a little weaker than Cell's |
+| Charging up | An aura | A golden aura, a glow, lightning and slight dust behind them. Gohan's is a little weaker than Cell's |
 | Vegeta's blast | Not shown: Cell only jerks and looks round | A yellow blast bursts on Cell's back, and then he looks round |
 | Last push | White light over Gohan, with a zoom blur | A wide blue beam that gets fainter close to Gohan, so he stays visible, with the zoom blur |
-| Dust | Drifts through the shots | A slight haze, only at the sides of the picture |
+| Dust during the struggle | Drifts through the shots | A slight haze, only at the sides of the picture |
 | Cell's end | White and golden light | Cell as a dark shape in blue-white light |
 
 ### What stayed
 
 - The shots, animations, voices and their timing are BT2's. So is Vegeta's throw.
 - The characters keep BT3's shading.
-- Goku is only in the shots where BT2 shows him, and does not say the extra "Now" of BT3's own attack.
+- Goku is only in the shots where BT2 shows him. The second Goku of BT3's Father-Son Kamehameha is left out, and so are the lines
+  that fighters shout during their attacks.
 
 ### How it is drawn
 
@@ -303,14 +304,18 @@ The scene's logic is in `bt2_story.c`, the light in `eft_n.c`.
 
 | Part | Where | Note |
 | --- | --- | --- |
-| Beams | `kBeams`, `Bt2Story_SizeOf` | This game's own Kamehameha, with a size for every shot |
-| Dome | `Bt2Clash_Dome` | This game's Spirit Bomb inside white light that turns blue outwards |
+| Beams | `kAttack`, `kBeams`, `Bt2Story_SizeOf` | The attacks of characters 108 (Cell) and 16 (Gohan), slot 4, with a size for every shot. The mask in `kAttack` leaves out their own charge effects, which would cover the scene's |
+| Light at the palms | `kPieces`, `Bt2Story_PartSize` | Sizes of single parts of those attacks. Cell's flare is small in the shots from afar, or it would cover him |
+| Attack lines | `Bt2Story_NoVoice` | No fighter's own line is played in this scene |
+| Dome | `Bt2Clash_Dome`, `clash_hue` | This game's Spirit Bomb inside white light that turns blue outwards. The bomb has its own copy of Goku's file (`sBomb`), because Gohan's attack is in the slot it used |
+| No seam at the dome | `Bt2Clash_Layer`, `Bt2Clash_Body` | In shots 8 and 11 a beam's light is drawn in one layer. Sorted by distance, its triangles would lie partly over and partly under the dome |
+| Ground and light, side view | `Bt2Story_LightFrontAt` | Shot 11: past Cell's palm the beam is drawn over the uneven ground, which would cut pieces off. Cell himself stays in front of it |
 | Beam near Gohan | `Bt2Story_LightAt` | Makes the light weaker around him |
-| Sky and light | `Bt2Story_BackLight`, `Bt2Story_ObjLight` | Tint the backdrop, light the fighters |
+| Sky and light | `Bt2Story_BackLight`, `Bt2Story_ObjLight` | Tint the backdrop in many small steps, so that no border shows on the ground, and light the fighters |
 | Burst at the palms | `Bt2Clash_Burst`, `Bt2Clash_Veil` | The streaks lie behind the fighters, the soft white in front of what they hold into the beam |
 | Beam past the camera | `past_camera`, `Bt2Clash_Cover`, `Bt2Clash_Skirt` | Shots 7 and 12: it passes the camera at the same side all the time, its lower edge is one long fade, and light runs through its blue without changing the outline |
 | White beginning | `Bt2Story_DrawOpening` | Shot 7, drawn under the subtitles |
-| Dust | `side_haze`, `EftGndDust_Haze` | Nothing in the middle of the picture |
+| Dust | `side_haze`, `charge_dust`, `EftGndDust_Haze` | During the struggle nothing in the middle of the picture; while they charge, behind them |
 | Zoom blur | `push_blur` | This game's own `StgBlur`, in the last push only |
 | Charge-up | `Bt2Clash_Power` | Glow and lightning, on top of this game's own charge effect in gold |
 | Distance | `spread_out` | `sSpread` is 30 until the shot of Vegeta's blast |
