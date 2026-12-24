@@ -158,12 +158,37 @@ A native story module in the port, written for this project, runs BT2's scene fi
 - Eight chapters have a voiced story event (files 654 to 662, named by command 1003 of the chapter's map script), before or after
   the after-fight scene. It plays on BT2's own event stage (converted from the disc by `tools/stage.py`; fog and light settings come
   from BT3's stage of the same place), with BT2's characters, animations, camera moves, white fades, cries, set eyes and
-  faces, and the shots' sound effects. Not compared with the running BT2 yet, since these events only follow a won fight there.
+  faces, and the shots' sound effects. Pictures and sounds of all eight
+  were compared with the running BT2.
 - The first eye picture of some event models is a glance, not shut eyes: these characters never blink. `tools/eyes.py` adds small
   glances made from the model's own face, and the eyes glide to them (BT2 jumps to a much wider one).
 - Auras, vanishing and the transformation flash of BT2's scenes (commands 10009 and 10010, and `e` / `E` of an event's shot) are
-  this game's own effects, which BT2's program calls with the same numbers. Still missing: beams, the fusion light (3) and the
-  effects -2, -1, 5, 7 and 8 of the events' shots, and commands 4005, 4006 and 4008.
+  this game's own effects, which BT2's program calls with the same numbers. So are the events' lightning (1), fusion light (3),
+  landing dust (5), focus lines (7) and dust puff (8). A Super Saiyan 2 or 3 has his lightning in every scene, as in BT2.
+- The sounds of the events' blows, steps and shots come from marks in BT2's animations, and those of the ordinary scenes' moves
+  27 and 29 from BT2's program. They are in the fight's sound bank (mask 4 of `battle_load.c`; steps on the ground: the stage's,
+  8), where BT2's numbers are the same recordings byte for byte. Mask 1 is the menu's bank with nine sounds: anything else asked
+  of it is dropped without a word, so a log of requests proves nothing. `BT3_SE_DUMP=<file>` writes what is really mixed.
+- The attacks of the events (effects -1 and -2) are this game's nearest ones (`kAttack` in `bt2_story.c`), since BT2's attack
+  files have another format. So they are alike, not the same: Frieza's ball (656) is brighter than BT2's dark one. The dust of
+  the Spirit Bomb (661) and the smoke of Krillin's end (657) are drawn by the module. `start` and `stay` give an attack's light
+  the scene's own times where the animation's mark is late for it, and `skip` leaves out pieces BT2's has not (656: a second
+  glow round Bardock after the throw). An attack that waits at its target lasts to the end of the event, though the one who
+  threw it is gone from the picture. Ordinary scenes have no attacks in BT2 either.
+- The beam struggle of Gohan and Cell (659) is made larger than BT2's on purpose (asked for 2026-12-23/24), after the anime:
+  wide blue beams that meet in a dome (this game's Spirit Bomb inside white light that turns blue outwards, `Bt2Clash_Dome`), a
+  darker sky with the beams' light on the scene, the two stand 30 further apart (`sSpread`; the camera follows), and Vegeta's
+  blast bursts on Cell's back just before he looks round. Cell's aura is as large as BT2's, and both charge up with this game's
+  own charge effect in gold, a glow and lightning (`Bt2Clash_Power`), Gohan a little weaker than Cell; Cell's has a fighter's
+  charge sounds (0x15, 0x16), quietly. The shots, animations, voices and their timing stay BT2's, and the characters keep BT3's
+  shading.
+- In that scene the glows send out the same light in every frame (`Bt2Story_Calm`), and the hands' places are averaged over three
+  pictures: with the fight's own random puffs the light flickered in the still shots.
+- With smooth motion on, no light of a voiced scene is moved in the in-between pictures (`Port_Bt2Light`): paired or moved piece by
+  piece, slices of the beams and the dome were missing in single pictures. A tick in which the camera whips round gets none.
+- An event's subtitle follows its voice's own position, not a count of pictures, so it stays with the voice when the game runs
+  slower.
+- Commands 4005, 4006 and 4008 are still not carried out.
 - Narrator lines without a voice are silent in BT2 too: wherever such a line has its own place among the voice files, the file
   there is an empty stub in both languages (559 of 613; the other 54 have no voice number to look up).
   A sound recording of the running BT2 (episode 21, part 4) agrees: only the song plays until the first character speaks.

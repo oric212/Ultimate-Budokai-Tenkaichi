@@ -9,6 +9,7 @@
 <p align="center">
   <a href="#what-is-this">What is this?</a> ·
   <a href="#features">Features</a> ·
+  <a href="#gohan-vs-cell">Gohan vs Cell</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#playing">Playing</a> ·
@@ -33,13 +34,14 @@ this version against.
 ## Features
 
 - **BT2's story:** all 200 chapters with their cutscenes, open from the start. The world map between chapters is left out.
+- **BT2's cutscenes:** with voices, subtitles that follow them, beams, auras and hit sounds.
 - **BT2's tower:** Ultimate Battle Z with its own menus. Your best score is saved after every battle you win.
 - **Everything in BT3:** its fighters, stages, modes and its own story are all still there.
 - **Online play:** the BT3 port's own online battles still work, also against players who have the plain port, if both are on
   the same release. BT2's story and tower are single player.
 - **Music from both games:** BT2's 36 songs next to BT3's.
 - **English or Japanese voices** in BT2's scenes.
-- **Made for PC:** widescreen, high resolutions, controller support, and almost no loading.
+- **Made for PC:** widescreen, high resolutions, smooth motion at 60 fps, controller support, and almost no loading.
 - **HD textures:** BT3 texture packs made for PCSX2 can be used.
 
 <p align="center">
@@ -50,8 +52,19 @@ this version against.
 </p>
 <p align="center"><i>BT2's cutscenes, running in this version.</i></p>
 
-**Still rough:** an automatic test has won and lost every chapter, but not every fight has been played by hand, and
-60 fps has not been checked with the BT2 content yet. What is planned is in the [outline](OUTLINE.md).
+**Still rough:** an automatic test has won and lost every chapter, but not every fight has been played by hand. Smooth motion
+has been tried in BT2's eight big voiced scenes, not in every chapter. What is planned is in the [outline](OUTLINE.md).
+
+## Gohan vs Cell
+
+We made the final beam struggle between Gohan and Cell more anime accurate than in the original.
+
+| Budokai Tenkaichi 2 | This version |
+| :---: | :---: |
+| <img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"> | <img src="assets/gohan-vs-cell/dome-new.jpg" alt="The beams meet in a dome of light, in this version"> |
+| <img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"> | <img src="assets/gohan-vs-cell/father-son-new.jpg" alt="Goku and Gohan fire together, in this version"> |
+| <img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"> | <img src="assets/gohan-vs-cell/last-push-new.jpg" alt="Gohan's last push, in this version"> |
+| <img src="assets/gohan-vs-cell/cell-bt2.jpg" alt="Cell is defeated, in BT2"> | <img src="assets/gohan-vs-cell/cell-new.jpg" alt="Cell is defeated, in this version"> |
 
 ## How it works
 
@@ -135,6 +148,8 @@ A controller works as soon as it is connected. The keyboard starts like this, an
 | Triangle | I | | Select | Right Shift |
 
 - **Voice language in BT2's scenes:** F1 > Audio > BT2 story voices.
+- **Smooth motion:** F9, or F1 > Video. It adds pictures in between, so fights and cutscenes move at 60 fps or more. It is off
+  at first.
 - **HD textures:** put the pack's `SLUS-21678` folder into `game\textures`, then turn on **Texture pack** under F1 > Video.
 - **Saves:** they are in `game\saves`. Copy that folder to back them up.
 

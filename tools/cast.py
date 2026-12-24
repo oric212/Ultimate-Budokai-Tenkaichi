@@ -9,8 +9,8 @@ import eyes
 
 # BT2 section -> this game's section: panel face, mesh, textures, eyes, three mouth shapes
 SECTIONS = {1: 1, 3: 11, 5: 12, 6: 3, 7: 4, 8: 5}
-# aura of an event's model (level bits, type), as the same fighter has it in this game; the others keep plain Goku's
-AURAS = {15416: (16, 10), 15418: (16, 10), 15422: (16, 10), 15426: (4, 8), 15446: (2, 8), 15466: (2, 8), 15474: (2, 8), 15468: (4, 2)}
+# aura of an event's model (level bits, type), as the same fighter has it in this game, the red one for Kaioken; the others keep plain Goku's
+AURAS = {15416: (16, 10), 15418: (16, 10), 15422: (16, 10), 15426: (4, 8), 15446: (2, 8), 15466: (4, 8), 15474: (2, 8), 15468: (0, 2), 15434: (1, 3), 15454: (1, 3)}
 SHARED = (0, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27)
 
 
