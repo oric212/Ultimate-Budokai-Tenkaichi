@@ -35,8 +35,9 @@ These are the user's decisions.
 | BT3's own story | Kept, as its own main menu entry, with its normal unlocking |
 | Fights and duplicate fighters | BT3's version, with BT3's costumes. BT2's costumes are left out |
 | Costumes in the story | The BT3 costume that matches the outfit BT2's scene asks for |
+| Gohan in The Story of Trunks | BT3's Future Gohan in its scenes and fights, a Super Saiyan wherever BT2 has him as one |
 | Events during story fights | Work as in BT3 |
-| Rewards | BT2's story pays money only: no BT2 items, no Z-items, no Dragon Balls. Z-items come from BT3's modes and shop |
+| Rewards | BT2's story pays money only, at most 9999 a chapter (21 chapters pay up to 21000 in BT2, and the result screen has four digits): no BT2 items, no Z-items, no Dragon Balls. Z-items come from BT3's modes and shop |
 | BT2's 41 optional town fights | Kept as a separate list of extra battles |
 | Stages | The same stage in both games: BT3's version. Otherwise both are kept |
 | Gohan vs Cell | Closer to the anime than BT2, on purpose. See [its section](#gohan-vs-cell) |

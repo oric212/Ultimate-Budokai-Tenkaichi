@@ -2841,10 +2841,10 @@ index 0000000..a24fc4a
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..993d9f2
+index 0000000..b190577
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,2934 @@
+@@ -0,0 +1,2945 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2995,6 +2995,16 @@ index 0000000..993d9f2
 +    s32 event, eventKind;    /* its narrated event: BT2's file number, or -1 */
 +} sPart;
 +
++/* The Story of Trunks (scene files 216 to 224): BT2 has the grown Gohan of the Buu story there, this game has Future Gohan. */
++#define TRUNKS_FIRST 216
++#define TRUNKS_LAST 224
++static void find_story_outfit(s32 n, s32 *chara, s32 *costume, s32 *damaged) {
++    find_outfit(n, chara, costume, damaged);
++    if (sPart.scene < TRUNKS_FIRST || sPart.scene > TRUNKS_LAST || (n / 9 != 47 && n / 9 != 48)) { return; }
++    *chara = n / 9 == 47 ? 159 : 160; /* Super Saiyan wherever BT2 has him as one */
++    *costume = *damaged = 0;
++}
++
 +#define RULE_TIME_WINS 1 /* lasting until the time is over wins the fight */
 +#define RULE_LOSS_GOES_ON 3 /* a lost fight carries the story on as well */
 +
@@ -3134,7 +3144,7 @@ index 0000000..993d9f2
 +        if (!is_scene_only(file)) { Port_Bt2Log("unknown fighter file", file, side); }
 +        n = 0;
 +    }
-+    find_outfit(n, &chara, &costume, &damaged);
++    find_story_outfit(n, &chara, &costume, &damaged);
 +    Port_Bt2Log(side ? "opponent, costume" : "player, costume", chara, costume);
 +    BattleSetup_SetMemberByItemIds(side, slot, chara, costume, damaged, cpuLevel, 100, (u32 *)&items);
 +}
@@ -3203,6 +3213,7 @@ index 0000000..993d9f2
 +    mates = pick_team(mates < 1 ? 1 : mates > 5 ? 5 : mates, mine);
 +    Gsc_FindOption('i'); /* the money; the two items behind it are BT2's and are not given (OUTLINE.md) */
 +    sPart.money = Gsc_GetInt();
++    if (sPart.money > 9999) { sPart.money = 9999; } /* (the result screen has four digits; 21 parts pay up to 21000 in BT2) */
 +    sPart.rule = rule;
 +    sPart.bgm = song(bgm);
 +    sPart.stage = stage;
@@ -5566,7 +5577,7 @@ index 0000000..993d9f2
 +        } else if (n < 0 || n / 9 >= BT2_CHARA_COUNT) {
 +            continue;
 +        } else {
-+            find_outfit(n, &chara, &costume, &damaged);
++            find_story_outfit(n, &chara, &costume, &damaged);
 +            damaged = Bt2Cast_Create(chara, costume, damaged, &sStory.obj[i], &sStory.res[i]);
 +        }
 +        if (!damaged) { Port_Bt2Log("no room for a scene character", i, chara); continue; }
