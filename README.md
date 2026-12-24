@@ -61,6 +61,7 @@ We made the final beam struggle between Gohan and Cell more anime accurate than 
 
 | Budokai Tenkaichi 2 | This version |
 | :---: | :---: |
+| <img src="assets/gohan-vs-cell/cell-beam-bt2.jpg" alt="Cell fires his Kamehameha, in BT2"> | <img src="assets/gohan-vs-cell/cell-beam-new.jpg" alt="Cell fires his Kamehameha, in this version"> |
 | <img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"> | <img src="assets/gohan-vs-cell/dome-new.jpg" alt="The beams meet in a dome of light, in this version"> |
 | <img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"> | <img src="assets/gohan-vs-cell/father-son-new.jpg" alt="Goku and Gohan fire together, in this version"> |
 | <img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"> | <img src="assets/gohan-vs-cell/last-push-new.jpg" alt="Gohan's last push, in this version"> |
