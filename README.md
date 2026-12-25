@@ -67,47 +67,36 @@ Two parts of the story were changed further.
 
 ### Gohan vs Cell
 
-We remade the final beam struggle to be closer to the anime. The shots, animations and voices are still BT2's.
+We remade the final beam struggle to be closer to the anime. Cell fires BT3's Solar Kamehameha, Goku and Gohan the Father-Son
+Kamehameha, and the beams meet in a dome of light under a darkened sky. The shots, animations and voices are still BT2's.
 
 <table>
   <tr><th>Budokai Tenkaichi 2</th><th>This version</th></tr>
-  <tr><td colspan="2" align="center"><b>Cell charges up</b><br>A blue ball with long rays lights up his hands and body. Gohan charges the same way.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/charge-bt2.jpg" alt="Cell gathers his Kamehameha, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/charge-v4.jpg" alt="Cell gathers his Kamehameha, in this version"></td>
   </tr>
-  <tr><td colspan="2" align="center"><b>Cell fires</b><br>The Solar Kamehameha from BT3. The sky darkens, and the beam lights up the ground.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-beam-bt2.jpg" alt="Cell fires his Kamehameha, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-beam-v4.jpg" alt="Cell fires the Solar Kamehameha, in this version"></td>
   </tr>
-  <tr><td colspan="2" align="center"><b>The beams meet</b><br>In a dome of light with lightning over it, instead of a white burst.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/dome-v4.jpg" alt="The beams meet in a dome of light, in this version"></td>
   </tr>
-  <tr><td colspan="2" align="center"><b>Goku helps Gohan</b><br>The Father-Son Kamehameha from BT3. The light no longer hides them.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/father-son-v4.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"></td>
   </tr>
-  <tr><td colspan="2" align="center"><b>Gohan's last push</b><br>A wide blue beam, with Gohan clearly visible beside it.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/last-push-v4.jpg" alt="Gohan's last push, in this version"></td>
   </tr>
-  <tr><td colspan="2" align="center"><b>Cell's end</b><br>A dark shape that dissolves in blue-white light.</td></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-bt2.jpg" alt="Cell is defeated, in BT2"></td>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-v4.jpg" alt="Cell is defeated, in this version"></td>
   </tr>
 </table>
-
-Also new in this scene:
-
-- BT3's Super Saiyan 2 lightning on both, growing on Gohan as the scene goes on
-- Vegeta's blast, which you now see hit Cell's back
-- Dust, blur and the sounds of a beam struggle
 
 ### The Story of Trunks
 
@@ -116,7 +105,6 @@ scenes and fights, as a Super Saiyan wherever BT2 shows him as one.
 
 <table>
   <tr><th>Budokai Tenkaichi 2</th><th>This version</th></tr>
-  <tr><td colspan="2" align="center"><b>Gohan trains Trunks</b><br>The same moment in both games.</td></tr>
   <tr>
     <td width="50%"><img src="assets/story-of-trunks/future-gohan-bt2.jpg" alt="Gohan trains Trunks, in BT2"></td>
     <td width="50%"><img src="assets/story-of-trunks/future-gohan.jpg" alt="Future Gohan trains Trunks, in this version"></td>
