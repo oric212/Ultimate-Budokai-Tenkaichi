@@ -281,20 +281,20 @@ the anime than BT2's (asked for 2026-12-23 to 25). Side-by-side pictures are in 
 
 | | BT2 | This version |
 | --- | --- | --- |
-| Beams | Mostly white, with thin blue trails | BT3's own attacks: Cell fires the Solar Kamehameha, Gohan the Father-Son Kamehameha. Wide and blue all the way, with a burst of light at the palms |
-| Goku and Gohan's shots | The first begins in white light, and a burst hides most of both | The same white beginning. The beam leaves to the upper left and fades softly into the ground below. Goku's face stays clear and his hands are lost in the light, except in the "NOW!" shot, where nothing lies over them |
-| Where they meet | A white burst and a turning disc of light | A dome of light in the beams' own colors, from white over cyan to deep blue, with ragged light behind it and thin lightning over it. The beams run into it without a seam |
+| Beams | Mostly white, with thin blue trails | BT3's own attacks: Cell fires the Solar Kamehameha, Gohan the Father-Son Kamehameha. Wide and blue all the way, with BT2's own messy, cross-shaped flare at the palms |
+| Goku and Gohan's shots | The first begins in white light, and a burst hides most of both | The same white beginning. A wide beam leaves to the left and fades softly into the ground below. As in BT2, the two are behind the light: its glow and rays fall over them. Goku's face stays readable and his hands are lost in the light, except in the "NOW!" shot, where nothing lies over them. That one begins with a short white flash, as in BT2, and its beam is as wide as in the others |
+| Where they meet | A white burst and a turning disc of light | A dome of light in the beams' own colors, from white over cyan to deep blue, with ragged light behind it, long blue arcs around it and now and then a thin bolt of lightning. The beams run into it without a seam |
 | Sky | Orange, as before the struggle | Darker, with the beams' light on the ground and the fighters |
 | Distance | As in the animations | Gohan, with Goku behind him, and Cell each stand 30 units further out, and the camera follows |
 | Charging up | An aura | A golden aura, a glow and slight dust behind them. Gohan's is a little weaker than Cell's |
-| Gathering the Kamehameha | A blue ball | BT3's charge of the Father-Son and the Solar Kamehameha: a white-hot ball, long rays out of its middle and light on the hands and the body. Cell's stays blue from start to end, and its rays are gone as he fires. The scene does not get dark, as it does in BT3 |
+| Gathering the Kamehameha | A blue ball | BT3's charge of the Father-Son and the Solar Kamehameha: a white-hot ball, long rays out of its middle and light on the hands and the body. Cell's has a small white-hot middle and thin rays, as BT2's has, and its rays are gone as he fires. Gohan's ball, its rays, its light and its sound begin once his hand is back at his hip, and not while his arm still swings. The scene does not get dark, as it does in BT3 |
 | Lightning | Around the auras | BT3's own Super Saiyan 2 bolts, unchanged. Gohan has hardly any at first and more as the scene goes on, Cell has his from the start |
-| Cell's "Take this!" | Blur, dust and light over his arm | The same, stronger than in the first version |
+| Cell's "Take this!" | Blur, dust and light over his body | The same. The beam lights his head, arms and legs in white and violet, and his face stays clear. The sky is left alone |
 | Vegeta's blast | Not shown: Cell only jerks and looks round | A yellow blast bursts on Cell's back, and then he looks round |
 | Last push | White light over Gohan, with a zoom blur | A wide blue beam that gets fainter close to Gohan, so he stays visible, with the zoom blur |
 | Dust and smoke | Drift through the shots | Only at the sides of the picture, from the first gathering on. Whoever fires blows some off the ground |
 | Blur | In several shots | A soft one at the edges of the picture through the whole struggle, stronger as a beam is fired |
-| Cell's end | White and golden light | Cell as a dark shape in blue-white light |
+| Cell's end | White and golden light | Blue-white light that Cell is carried away in, with his own colors showing through it. He stays whole and clear for most of the shot and then melts softly into the light, which turns white for the next shot |
 
 ### What stayed
 
@@ -315,24 +315,31 @@ The scene's logic is in `bt2_story.c`, the light in `eft_n.c`.
 | Dome | `Bt2Clash_Dome`, `clash_hue` | This game's Spirit Bomb inside white light that turns blue outwards. The bomb has its own copy of Goku's file (`sBomb`), because Gohan's attack is in the slot it used |
 | No seam at the dome | `Bt2Clash_Layer`, `Bt2Clash_Body` | In shots 8 and 11 a beam's light is drawn in one layer. Sorted by distance, its triangles would lie partly over and partly under the dome |
 | Ground and light, side view | `Bt2Story_LightFrontAt` | Shot 11: past Cell's palm the beam is drawn over the uneven ground, which would cut pieces off. Cell himself stays in front of it |
-| Beam near Gohan | `Bt2Story_LightAt` | Makes the light weaker around him |
+| Beam near Gohan | `Bt2Story_LightAt` | Makes the light weaker around him. The light of his charge also comes up here, over 20 frames |
 | Sky and light | `Bt2Story_BackLight`, `Bt2Story_ObjLight` | Tint the backdrop in many small steps, so that no border shows on the ground, and light the fighters |
-| Burst at the palms | `Bt2Clash_Burst`, `Bt2Clash_Veil` | The streaks lie behind the fighters, the soft white in front of what they hold into the beam |
+| Flare at the palms | `load_flare`, `Bt2Clash_Flare` | Drawn with six pictures out of BT2's own file for these beams (2143, command 4007, copied by `tools/story.py`): fans, shafts, needles, two crosses and a star, at uneven angles that change. Cell's lies mostly behind him, Goku and Gohan's before them. Without the file the older streaks are drawn |
+| Soft light at the palms | `Bt2Clash_Burst`, `Bt2Clash_Veil` | The soft white lies in front of what they hold into the beam. Behind Goku and Gohan there is little of it, or it looks like a halo around their heads |
+| Light on the fighters | `body_light`, `Bt2Clash_BodyLight` | Added before the outlines are drawn, where each fighter's number is still in the picture's alpha: only there the sky and the ground can be left out of it. It is centred where the hand is seen, at the fighter's own distance, and worked out in the picture it is drawn in: a shot's first picture was dark without it |
+| Cell's ball | `Bt2Clash_Core` | The white-hot middle |
+| Cell's end | `Bt2Clash_Swallow`, `Bt2Clash_Wisps`, `Bt2Story_Tint`, `push_blur` | The light opens on him once he is far enough away to be seen whole. From frame 62 of the shot the light over him goes from blue to white, closes in and softens his outline, and he is gone by frame 108. The few wisps are BT2's soft light picture. His model is not changed |
 | Beam past the camera | `past_camera`, `Bt2Clash_Cover`, `Bt2Clash_Skirt` | Shots 7 and 12: it passes the camera at the same side all the time, its lower edge is one long fade, and light runs through its blue without changing the outline |
-| White beginning | `Bt2Story_DrawOpening` | Shot 7, drawn under the subtitles |
+| White beginning | `Bt2Story_DrawOpening` | Shot 7, drawn under the subtitles, and a flash of 9 frames in shot 15 |
 | Dust | `side_haze`, `charge_dust`, `blown_dust`, `EftGndDust_Haze`, `Bt2Story_DustAt` | `Bt2Story_DustAt` fades all of it, and the stage's own smoke, towards the middle of the picture |
-| Blur | `push_blur` | This game's own `StgBlur`. It stays on at a strength of 1 in between: its first picture after a pause is a grey square |
+| Blur | `push_blur` | This game's own `StgBlur`, also a little while they gather. It runs from the scene's beginning to Cell's end, at a strength of 1 where none is wanted: the first picture after a pause is a dark grey square, as strong as the blur is. That was the black flash as Gohan starts to charge. It shows only when the scene is played from its real start, and not with `BT2_SHOT_FROM` |
 | Charge-up | `Bt2Clash_Power` | A glow on top of this game's own charge effect in gold |
 | Gathering | `draw_charge`, `cell_ball`, `Bt2Clash_Spill`, `Bt2Story_SoftRays`, `Bt2Story_BlueRays` | Cell's ball lies a little out of his palms towards the camera, or his fingers cut it. The rays are BT3's (piece 1 of the charge), put into the ball as they are drawn: placed earlier they follow a hand one picture late |
 | Lightning | `Bt2Story_BoltPace`, `EftBolt_Spawn` | Only how many and how rare, for each of them and each part of the scene. The bolts themselves are the game's (asked for 2026-12-25) |
 | Speed | `clash_sin`, `TEST_SWITCH` | Sine out of a table and the test switches looked up once: both are asked for with every point of light, and the scene lagged |
-| First picture of a shot | `Bt2Story_LightAt`, `Bt2Story_FirstPicture` | BT3's own light is still where the hands were in the shot before, so it is left out of that picture |
+| When Gohan's ball begins | `orbs`, `orb_grown` | 40 frames into shot 2. It goes by the shots, not by the attack's age, which is not the same at every start |
+| First picture of a shot | `poses_ahead`, `Bt2Cast_PoseAhead` | The game places its light before it works out the poses, so in a new shot it was still where the hands were in the shot before. The joints of that picture are worked out once before. The pose that is drawn is the same |
+| Gohan's ball while he moves | `hand_ahead`, `Bt2Cast_PoseAhead` | The game places its light before it works out the poses, one picture late. Gohan's joints are worked out before that in every picture while he gathers and fires, so the ball and all its rays stay in his palm, also as he thrusts it forward and where his pose changes one picture before the camera does. Do not add the movement of the hand on top of it: the joints are already where they will be |
+| Room for BT2's pictures | `flare_pictures` | They take 16 KB of the 4 MB of video memory. At its fullest the scene uses 82 of 128 places for pictures and 186 of 256 blocks for palettes |
 | Room for the light | `Dma_StoryBuffers` | The dome's light does not fit in the game's display list of 1 MB, and what came after it was overwritten. While a BT2 story runs there are two of 4 MB |
 | Distance | `spread_out` | `sSpread` is 30 until the shot of Vegeta's blast |
 
 Cell charges up at the start of the scene. Gohan does when he gathers his Kamehameha.
 
-Tried and dropped, at the user's request: a beam with wavy edges, and light of its own on Goku's upper hand.
+Tried and dropped, at the user's request: a beam with wavy edges, light of its own on Goku's upper hand, and Cell crumbling to pieces at the end.
 
 ### Sounds
 
@@ -341,7 +348,7 @@ BT2 has a rumble for the struggle. The rest is this game's own:
 | Moment | Sound |
 | --- | --- |
 | Cell charges up | 0x15, then 0x16 as a loop, quietly, and quieter while Gohan is in the picture |
-| Gathering a Kamehameha | 0x2E, then 0x3F |
+| Gathering a Kamehameha | 0x2E, then 0x3F. Gohan's begin with his ball; his line "KAMEHAME..." keeps BT2's timing |
 | Firing it | 0x0F and 0x2F |
 | Vegeta's blast | 0x0F, then the explosion 0x11 |
 | The struggle | BT2's rumble (files 2080 and 2081) and this game's own struggle of beams (0x8D30, its end 0x8D31) |
@@ -448,7 +455,7 @@ Environment variables for tests:
 | `BT2_STORY_TEST=win` or `lose` | Decides the fight ten seconds in |
 | `BT2_STORY_FAST=1` | Shows each line for 40 frames, whatever its voice |
 | `BT2_STORY_SKIP=<frames>` | Presses START that long into every scene |
-| `BT2_SHOT_FROM=<shot>` | Begins a voiced event at that shot; 4 is the start of Gohan vs Cell's beams |
+| `BT2_SHOT_FROM=<shot>` | Begins a voiced event at that shot; 4 is the start of Gohan vs Cell's beams. The lines still begin with the first one, so they do not fit the shots |
 | `BT2_BEAMS=<key>@<a>,<b>,<c>;...` | Tries other sizes and strengths in Gohan vs Cell without a build |
 | `BT2_STORY_AGAIN=<times>` | Plays the scene again that often in the same session |
 | `BT2_SKIP4=<mask>`, `BT2_SKIP5=<mask>` | Leaves out other pieces of Cell's and Gohan's charge |

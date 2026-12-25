@@ -68,33 +68,34 @@ Two parts of the story were changed further.
 ### Gohan vs Cell
 
 We remade the final beam struggle to be closer to the anime. Cell fires BT3's Solar Kamehameha, Goku and Gohan the Father-Son
-Kamehameha, and the beams meet in a dome of light under a darkened sky. The shots, animations and voices are still BT2's.
+Kamehameha, and the beams meet in a dome of light under a darkened sky. The flares at their hands, the soft blur and the dust
+follow BT2's look, and in the end Cell melts away into blue light. The shots, animations and voices are still BT2's.
 
 <table>
   <tr><th>Budokai Tenkaichi 2</th><th>This version</th></tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/charge-bt2.jpg" alt="Cell gathers his Kamehameha, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/charge-v4.jpg" alt="Cell gathers his Kamehameha, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/charge-v5.jpg" alt="Cell gathers his Kamehameha, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-beam-bt2.jpg" alt="Cell fires his Kamehameha, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/cell-beam-v4.jpg" alt="Cell fires the Solar Kamehameha, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/cell-beam-v5.jpg" alt="Cell fires the Solar Kamehameha, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/dome-bt2.jpg" alt="The beams meet, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/dome-v4.jpg" alt="The beams meet in a dome of light, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/dome-v5.jpg" alt="The beams meet in a dome of light, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/father-son-v4.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/father-son-v5.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/last-push-v4.jpg" alt="Gohan's last push, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/last-push-v5.jpg" alt="Gohan's last push, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/cell-bt2.jpg" alt="Cell is defeated, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/cell-v4.jpg" alt="Cell is defeated, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/cell-v5.jpg" alt="Cell is defeated, in this version"></td>
   </tr>
 </table>
 

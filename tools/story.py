@@ -59,6 +59,8 @@ def main():
                     (stages if n < EVENTS else places).add(ops[0])
                 if kind == "cmd" and command in (4003, 4004):  # an event's camera moves; the text
                     files.add(ops[0])
+                if kind == "cmd" and command == 4007 and n == 659:
+                    files.add(ops[0])  # the light of Cell's and Gohan's beams
                 if kind == "cmd" and command == 4001:
                     files.add(ops[2])  # the fighter's scene animations
                     models.update({ops[1]} if n >= EVENTS else {ops[1]} & set(SCENE_ONLY))
