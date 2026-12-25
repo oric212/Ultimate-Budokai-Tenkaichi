@@ -199,6 +199,8 @@ Scenes there move along, characters and camera both.
 - Whose mouth moves is the **last** value of each line in BT2's scene files, in the events as well. The third value is somebody
   else in about a quarter of the voiced lines.
 - BT2 itself plays a talk loop through the whole line. Its few lines with mouth type 4 hold the mouth open.
+- In Gohan vs Cell, BT2's shots also start talk loops on Gohan without a word, and the one after Cell's end never stops. These are
+  left out, so his mouth moves only with his voice. The shots that hold it open for a shout stay.
 - The disc's own `LIPS` tracks fit none of the story lines tried.
 
 ### Subtitles
