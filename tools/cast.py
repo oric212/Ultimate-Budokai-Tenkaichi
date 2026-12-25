@@ -24,6 +24,7 @@ def mesh(old):
     head = bytearray(0x90)
     nodes, face, fade, first, count, clut, cluts, ffirst, fcount, _, _, no_alpha = struct.unpack_from("<H11B", old, 0x20)[:12]
     struct.pack_into("<4s2I", head, 0, b"pmdl", 1, nodes)
+    head[0x0C:0x10] = old[0:4]  # bit 0: parts that shine (Cell's shoulders and chest)
     head[0x18:0x28] = old[0x10:0x20]
     struct.pack_into("<9B", head, 0x4C, face, fade, first, count, clut, cluts, ffirst, fcount, no_alpha)
     struct.pack_into("<I", head, 0x6C, 0x90)

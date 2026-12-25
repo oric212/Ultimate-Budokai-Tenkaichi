@@ -283,7 +283,7 @@ index 0000000..a08a3a6
 +uint8_t *ArtSharp_Enlarge(const uint8_t *px, int w, int h, int pictureScale, int *ow, int *oh);
 +#endif
 diff --git a/port/src/gs/gs_core.c b/port/src/gs/gs_core.c
-index 1b01df4..2529cd7 100644
+index 1b01df4..7ba127a 100644
 --- a/port/src/gs/gs_core.c
 +++ b/port/src/gs/gs_core.c
 @@ -228,6 +228,27 @@ uint32_t Gs_VramRead(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t x, uint32_
@@ -314,6 +314,19 @@ index 1b01df4..2529cd7 100644
  /* A hash of one 8 KB page of GS memory, recomputed only after an upload touched the page. The GPU back end keys
     its texture cache on these, so a texture the game uploads again unchanged (it streams the stage's textures to
     one address many times per frame) is recognised instead of decoded again. */
+@@ -1661,6 +1682,12 @@ static void walk_chain(uint32_t tadr, int tte, void (*block)(const uint32_t *tag
+         case 6: data = tag + 4; if (sp > 0) { tadr = stack[--sp]; } else { end = 1; } break;          /* RET */
+         default: data = tag + 4; end = 1; break;                                          /* END */
+         }
++        if (addr == 0 && qwc != 0 && (id == 0 || id == 3 || id == 4)) { /* data that is not there: on the console address 0 can be read */
++            static const uint32_t none[0x10000 * 4];
++            static int said;
++            if (said++ < 8) { fprintf(stderr, "bt3: a display list refers to address 0: tag at %08x, %u quadwords\n", (unsigned)Port_Addr(tag), qwc); }
++            data = none;
++        }
+         if (sDumpFrame == (int)sFrame) {
+             fprintf(stderr, "  dma tag at %08x: id %u qwc %u addr %08x | %08x %08x (depth %u)\n", (unsigned)Port_Addr(tag), id, qwc, addr, tag[2], tag[3], sp);
+         }
 diff --git a/port/src/gs/gs_draw.c b/port/src/gs/gs_draw.c
 index fdca856..3dfd452 100644
 --- a/port/src/gs/gs_draw.c
@@ -1156,10 +1169,10 @@ index 909ac29..cf717d4 100644
 +}
 diff --git a/port/src/plat_story.c b/port/src/plat_story.c
 new file mode 100644
-index 0000000..e2ed18f
+index 0000000..fa64f5c
 --- /dev/null
 +++ b/port/src/plat_story.c
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,126 @@
 +/* What src/battle/bt2_story.c (BT2's story) needs of the host. */
 +#include <stdio.h>
 +#include <stdlib.h>
@@ -1167,6 +1180,9 @@ index 0000000..e2ed18f
 +
 +/* include/sys/pad.h's gPad is the game's; the pads as last read are the port's own (plat_stub.c). */
 +extern int Port_PadCross(void);
++
++/* A switch for tests, looked up once: some are asked for with every point of light, and getenv goes through the whole environment. */
++#define TEST_SWITCH(name) ({ static const char *sFound; static int sLooked; if (!sLooked) { const char *e_ = getenv(name); sFound = e_ != NULL ? strdup(e_) : NULL; sLooked = 1; } sFound; })
 +
 +int Port_Bt2Button(void) {
 +    static int was;
@@ -1179,13 +1195,13 @@ index 0000000..e2ed18f
 +   voice option (`game`), 1 = English, 2 = Japanese. Read at every line, so a change is heard at the next one. */
 +extern int Port_Setting(const char *name, int def);
 +int Port_Bt2English(int game) {
-+    const char *test = getenv("BT2_VOICE");
++    const char *test = TEST_SWITCH("BT2_VOICE");
 +    int v = test != NULL ? atoi(test) : Port_Setting("bt2_voice", 0);
 +    return v == 1 ? 1 : v == 2 ? 0 : game != 0;
 +}
 +
 +void Port_Bt2Log(const char *what, int a, int b) {
-+    if (getenv("BT2_STORY_LOG") != NULL) {
++    if (TEST_SWITCH("BT2_STORY_LOG") != NULL) {
 +        fprintf(stderr, "bt2 story: %s %d, %d\n", what, a, b);
 +    }
 +}
@@ -1193,22 +1209,22 @@ index 0000000..e2ed18f
 +/* BT2_ATTACK1 / BT2_ATTACK2=fighter,slot,size,seconds,speed,node,target,hold (testing): another attack for an event's first or
 +   second one (bt2_story.c kAttack). Returns how many numbers there are. */
 +unsigned long long Port_Bt2Skip(int which, unsigned long long skip) {
-+    const char *e = getenv(which == 1 ? "BT2_SKIP1" : which == 2 ? "BT2_SKIP2" : "BT2_SKIP3");
++    const char *e = which == 1 ? TEST_SWITCH("BT2_SKIP1") : which == 2 ? TEST_SWITCH("BT2_SKIP2") : which == 3 ? TEST_SWITCH("BT2_SKIP3") : which == 4 ? TEST_SWITCH("BT2_SKIP4") : TEST_SWITCH("BT2_SKIP5");
 +    return e == NULL ? skip : strtoull(e, NULL, 0);
 +}
 +int Port_Bt2Attack(int which, float *v) {
-+    const char *e = getenv(which == 1 ? "BT2_ATTACK1" : which == 2 ? "BT2_ATTACK2" : which == 3 ? "BT2_ATTACK3" : which == 4 ? "BT2_CLASH" : which == 5 ? "BT2_DUST" : "BT2_SMOKE");
++    const char *e = which == 1 ? TEST_SWITCH("BT2_ATTACK1") : which == 2 ? TEST_SWITCH("BT2_ATTACK2") : which == 3 ? TEST_SWITCH("BT2_ATTACK3") : which == 4 ? TEST_SWITCH("BT2_CLASH") : which == 5 ? TEST_SWITCH("BT2_DUST") : TEST_SWITCH("BT2_SMOKE");
 +    return e == NULL ? 0 : sscanf(e, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11], &v[12]);
 +}
 +
 +/* BT2_STORY_TEST=win|lose (testing): ten seconds into the fight one side is knocked out. */
 +int Port_Bt2Test(void) {
-+    const char *e = getenv("BT2_STORY_TEST");
++    const char *e = TEST_SWITCH("BT2_STORY_TEST");
 +    return e == NULL ? 0 : e[0] == 'w' ? 1 : 2;
 +}
 +
 +/* BT2_STORY_FAST=1 (testing): a line of a scene lasts 40 frames, whatever its voice. */
-+int Port_Bt2Fast(void) { return getenv("BT2_STORY_FAST") != NULL; }
++int Port_Bt2Fast(void) { return TEST_SWITCH("BT2_STORY_FAST") != NULL; }
 +
 +/* A chapter started by BT2_STORY has no save loaded: it is written only where a test keeps its own saves. */
 +int Port_Bt2MaySave(void) { return getenv("BT2_STORY") == NULL || getenv("BT3_SAVES") != NULL; }
@@ -1216,21 +1232,36 @@ index 0000000..e2ed18f
 +/* BT2_STORY_SKIP=<frames> (testing): START that long into every scene; -1 = never. */
 +/* testing: BT2_BEAMS=shot:first,second,clash;... instead of bt2_story.c's kBeams */
 +int Port_Bt2Beams(int cut, float v[3]) {
-+    const char *e = getenv("BT2_BEAMS");
-+    int s, n;
-+    float a, b, c;
-+    while (e != NULL && sscanf(e, "%d@%f,%f,%f%n", &s, &a, &b, &c, &n) == 4) {
-+        if (cut < 1000 ? s <= cut : s == cut) { v[0] = a; v[1] = b; v[2] = c; }
-+        e += n;
-+        if (*e++ != ';') { break; }
++    static struct { int key; float v[3]; } set[64];
++    static int count = -1;
++    int i;
++    if (count < 0) { /* once */
++        const char *e = getenv("BT2_BEAMS");
++        int n;
++        count = 0;
++        while (e != NULL && count < 64 && sscanf(e, "%d@%f,%f,%f%n", &set[count].key, &set[count].v[0], &set[count].v[1], &set[count].v[2], &n) == 4) {
++            count++;
++            e += n;
++            if (*e++ != ';') { break; }
++        }
++    }
++    for (i = 0; i < count; i++) {
++        if (cut < 1000 ? set[i].key <= cut : set[i].key == cut) { memcpy(v, set[i].v, sizeof(set[i].v)); }
 +    }
 +    return 0;
 +}
-+int Port_Bt2ShotFrom(void) { return getenv("BT2_SHOT_FROM") != NULL ? atoi(getenv("BT2_SHOT_FROM")) : 0; } /* testing: an event begins at this shot */
-+int Port_Bt2SkipAt(void) { return getenv("BT2_STORY_SKIP") != NULL ? atoi(getenv("BT2_STORY_SKIP")) : -1; }
++/* BT2_STORY_AGAIN=<times>: plays the scene again that often, in the same session. */
++int Port_Bt2Again(void) {
++    static int left = -1;
++    const char *v = getenv("BT2_STORY_AGAIN");
++    if (left < 0) { left = v != NULL ? atoi(v) : 0; }
++    return left > 0 ? left-- : 0;
++}
++int Port_Bt2ShotFrom(void) { const char *e = TEST_SWITCH("BT2_SHOT_FROM"); return e != NULL ? atoi(e) : 0; } /* testing: an event begins at this shot */
++int Port_Bt2SkipAt(void) { const char *e = TEST_SWITCH("BT2_STORY_SKIP"); return e != NULL ? atoi(e) : -1; }
 +
 +/* Testing: BT2_TOWER_TEST=1 chooses the tower's first course and a fighter without a controller. */
-+int Port_Bt2Pick(void) { return getenv("BT2_TOWER_TEST") != NULL; }
++int Port_Bt2Pick(void) { return TEST_SWITCH("BT2_TOWER_TEST") != NULL; }
 +/* Testing: BT2_TOWER_AT=<course>,<level>,<battle>[,1 = as if won with an Ultimate Blast] (all from 0). */
 +int Port_Bt2TowerAt(int *at) {
 +    const char *e = getenv("BT2_TOWER_AT");
@@ -1266,6 +1297,8 @@ index 0000000..e2ed18f
 +    remove(progress_path());
 +    rename(part, progress_path());
 +}
++
++int Port_Bt2Late(void) { const char *e = TEST_SWITCH("BT2_LATE"); return e != NULL ? atoi(e) : 1; } /* a test */
 diff --git a/port/src/plat_stub.c b/port/src/plat_stub.c
 index f5e55e4..25a2d01 100644
 --- a/port/src/plat_stub.c
@@ -2841,10 +2874,10 @@ index 0000000..a24fc4a
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..b190577
+index 0000000..b5cf6f1
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,2945 @@
+@@ -0,0 +1,3197 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -2889,6 +2922,7 @@ index 0000000..b190577
 +extern s32 Port_Bt2ShotFrom(void);
 +extern s32 Port_Bt2SkipAt(void); /* testing: skip each scene at this frame, -1 = no */
 +extern s32 BtlCtrl_GetActiveMember(s32 side);
++extern s32 Port_Bt2Again(void);  /* testing: the scene once more in the same session */
 +extern s32 Port_Bt2Test(void);   /* testing: 1 = win the fight, 2 = lose it */
 +extern void BtlCtrl_LowerHp(s32 side, s32 member, f32 percent);
 +extern void Port_Bt2Log(const char *what, int a, int b);
@@ -3470,6 +3504,7 @@ index 0000000..b190577
 +        if (on && mode == 2) { EftAura_Command(id, 4); } /* at its peak at once */
 +        break;
 +    case FX_LIGHTNING:
++        if (sStory.event == 659 && who <= 1) { break; } /* body_lightning */
 +        if (on) { EftBolt_Enable(id); } else { EftBolt_Disable(id); }
 +        break;
 +    case FX_VANISH:
@@ -3554,6 +3589,7 @@ index 0000000..b190577
 +static s32 dice(s32 n);
 +static void *sClash; /* below */
 +static s32 sBurst;
++static s32 sSee[3];
 +static s32 sShotNo; /* counts the camera's shots */
 +extern f32 DemoCam_GetLength(void);
 +extern void DemoCam_EvalAnim(void *pose, f32 time);
@@ -3720,10 +3756,13 @@ index 0000000..b190577
 +    for (p = 0; p < 2; p++) {
 +        if (sAttack[p].pack != NULL) { Heap_Free(sAttack[p].pack); }
 +        sAttack[p].pack = NULL;
-+        sAttack[p].attack = sAttack[DOME].attack = NULL;
-+        sClash = NULL;
-+        sBurst = 0;
 +    }
++    /* Nothing of it is left for the next time: an old throw would turn the sky blue from the start, and an old dome would take the
++       place of Gohan's attack in this game's list of two, who then never fired. */
++    memset(sAttack, 0, sizeof(sAttack));
++    sAttack[0].who = sAttack[1].who = sAttack[DOME].who = -1;
++    sClash = NULL;
++    sBurst = sCut = sCutAt = sSee[2] = 0;
 +}
 +static void start_attack(s32 kind, s32 who) {
 +    struct { s32 chr, slot, unk8, unkC; f32 time, speed, turn; } arg;
@@ -3793,8 +3832,9 @@ index 0000000..b190577
 +s32 Bt2Story_Calm(s32 objId) { /* eft_u_b.c: the light of the beams' struggle does not flicker */
 +    float v[3] = { 1.0f, 0.0f, 0.0f };
 +    if (sStory.event == 659 && sPower != 0 && objId >= 0 && objId == extra(1)) { return 2; } /* his charge-up */
-+    if (sStory.event == 659 && sGather != 0 && objId >= 0 && objId == extra(0)) { return 3; }
++    if (sStory.event == 659 && sGather != 0 && objId >= 0 && objId == extra(0)) { return sCut == 6 ? 4 : 3; } /* (before the blue sky gold is muddy) */
 +    if (sStory.event != 659 || !Bt2Story_Attacking(objId)) { return 0; }
++    if ((objId == extra(1) && !sAttack[1].fired) || (objId == extra(0) && !sAttack[0].fired)) { return 4; } /* what they charge their beams with (Gohan's: until his aura is there, sGather) */
 +    Port_Bt2Beams(1023, v);
 +    return v[0] > 0.0f;
 +}
@@ -3821,8 +3861,10 @@ index 0000000..b190577
 +        Port_Bt2Log("attack: event, frame", events, sAttack[p].age);
 +    }
 +    if (sAttack[p].attack->start > 0) {
++        s32 start = sAttack[p].attack->start;
 +        events &= ~2;
-+        if (sAttack[p].age >= sAttack[p].attack->start && sAttack[p].age < sAttack[p].attack->start + 3) { events |= 2; Port_Bt2Log("attack: started, frame", sAttack[p].who, sAttack[p].age); }
++        if (sStory.event == 659 && p == 1) { start = sCut < 5 ? 0x7FFF : sCut == 5 ? sCutAt + 1 : 0; } /* as his own shot begins: its rays and the ball that grows were over before he was seen */
++        if (sAttack[p].age >= start && sAttack[p].age < start + 3) { events |= 2; Port_Bt2Log("attack: started, frame", sAttack[p].who, sAttack[p].age); }
 +    }
 +    if (sAttack[p].attack->fire > 0) {
 +        events &= ~4;
@@ -3844,12 +3886,20 @@ index 0000000..b190577
 +    }
 +    return sAttack[p].attack->start > 0 ? sAttack[p].attack->node : node;
 +}
++#define CELL_RAYS 1 /* the piece of his charge that is the rays out of his ball */
++#define CHARGE_SKIP_CELL 0x670000ULL /* pieces of this game's light for a charge that are left out; Cell's: glows and balls that turned white, gold and violet in his hand (he has draw_charge's blue one) */
++#define CHARGE_SKIP_GOHAN 0x3000ULL /* a golden glow: his Kamehameha began yellow */
 +/* eft_h.c asks it of every piece n of an attack's light */
 +s32 Bt2Story_SkipsPart(s32 objId, s32 n, s32 kind, s32 phase, s32 begins) {
 +    s32 p;
 +    if (!Bt2Story_Attacking(objId)) { return 0; }
 +    p = attack_of(objId);
 +    if (begins) { Port_Bt2Log("attack: light piece, kind and phase", n, kind * 10 + phase); }
++    if (sStory.event == 659 && p != DOME && !sAttack[p].fired) { /* what it is charged with; it ends as the beam is fired */
++        if (p == 0 && kind >= 9 && (n == 5 || n == 12 || n == 13)) { return 1; } /* (of his charge-up, EftCharge_Scene: it goes by the same numbers) */
++        if (p == 1 && sCut == 5 && sAttack[1].age >= 287 && n != CELL_RAYS) { return 1; } /* he thrusts his hands forward, and this follows them a frame late: only the ball and its rays go with them */
++        return n < 64 && (Port_Bt2Skip(4 + (p == 0), p == 0 ? CHARGE_SKIP_GOHAN : CHARGE_SKIP_CELL) >> n) & 1;
++    }
 +    return n < 64 && (sAttack[p].attack->skip >> n) & 1;
 +}
 +/* The size of one light piece: in a fight these attacks fill the whole picture, here both fighters and the dome are to be seen. */
@@ -3865,6 +3915,16 @@ index 0000000..b190577
 +    f32 size = 1.0f;
 +    if (sStory.event != 659 || n >= 64 || !Bt2Story_Attacking(objId)) { return 1.0f; }
 +    p = attack_of(objId);
++    if (p != DOME && !sAttack[p].fired) { /* of what it is charged with; Gohan's: the ring of fire around him, his ball */
++        float v[3] = { 0.6f, 0.7f, 1.0f };
++        Port_Bt2Beams(1084, v);
++        if (p != 0) {
++            float r[3] = { n == CELL_RAYS ? 1.7f : 1.0f, 0.0f, 0.0f }; /* the rays: about as long as Gohan's */
++            Port_Bt2Beams(1200 + n, r);
++            return sCut == 5 && sAttack[1].age >= 288 && n != CELL_RAYS ? 0.001f : r[0];
++        }
++        return n == 23 ? v[0] : n == 26 || n == 28 ? v[1] : v[2];
++    }
 +    for (i = 0; i < (s32)(sizeof(kPieces) / sizeof(kPieces[0])); i++) {
 +        float v[3] = { kPieces[i].near, kPieces[i].far, 0.0f };
 +        u64 parts = kPieces[i].parts;
@@ -3873,6 +3933,26 @@ index 0000000..b190577
 +        if ((parts >> n) & 1) { size *= v[sCut == 8 || sCut == 11]; }
 +    }
 +    return size > 0.001f ? size : 0.001f;
++}
++/* All of an attack hangs on one node here, the hand. What belongs elsewhere: the ring of fire of Gohan's charge lies on the ground around his feet. */
++static void cell_ball(Vec4 *pos, f32 *size);
++s32 Bt2Story_BlueRays(s32 objId, Vec4 *pos) { /* eft_o.c: as they are drawn, where his ball is in this very picture */
++    f32 size;
++    if (!sStory.active || sStory.event != 659 || objId < 0 || objId != extra(1) || sAttack[1].attack == NULL || sCut < 4 || (sAttack[1].fired && sAttack[1].age - sAttack[1].fired > 15)) { return 0; } /* (the last of them fade as he fires) */
++    if (pos != NULL && !sAttack[1].fired) { cell_ball(pos, &size); }
++    return 1;
++}
++s32 Bt2Story_PartPlace(s32 objId, s32 n, Vec4 *pos) { /* eft_i.c */
++    if (sStory.event == 659 && n == CELL_RAYS && objId >= 0 && objId == extra(1) && sAttack[1].attack != NULL && !sAttack[1].fired && sCut >= 4) { /* out of his ball, which is not between his palms */
++        f32 size;
++        cell_ball(pos, &size);
++        return 1;
++    }
++    if (sStory.event != 659 || !Bt2Story_Attacking(objId) || objId != extra(0) || sAttack[0].fired || n != 23) { return 0; }
++    BtlCharApi_GetNodePos(objId, 0, pos);
++    pos->y -= 0.5f;
++    pos->w = 1.0f;
++    return 1;
 +}
 +/* The node its first light comes from, -1: as the animation says. */
 +s32 Bt2Story_StartNode(s32 objId) {
@@ -3951,12 +4031,12 @@ index 0000000..b190577
 +            if (sCut != 8 && sCut != 11) { return 0.001f; }
 +            return dome_r() / DOME_BALL * 0.85f; /* its own edge lies within the light around it (Bt2Clash_Dome) */
 +        }
-+        size = beam_size(p == 0) / sAttack[p].attack->size;
-+        if (!sAttack[p].fired) { /* (Bt2Clash_Ball is what is charged) */
-+            float v[3] = { 0.02f, 0.02f, 1.0f };
++        if (!sAttack[p].fired) { /* this game's own light for the charge: rings, golden streaks, thin lightning. In a fight (1) it whites out the scene, which is not darkened here (asked for 2026-12-25) */
++            float v[3] = { 0.18f, 0.16f, 0.1f }; /* Cell's, Gohan's, both from afar */
 +            Port_Bt2Beams(1080, v);
-+            return size * v[p == 0];
++            return v[sCut == 4 ? 2 : p == 0] / sAttack[p].attack->size;
 +        }
++        size = beam_size(p == 0) / sAttack[p].attack->size;
 +        if (sCut == 15 && sAttack[p].age - sCutAt < 2) { return size * 0.02f; } /* he has just been put here: it still points where he was */
 +        size *= since < 5 ? 0.7f + since * 0.13f : since < 11 ? 1.35f - (since - 5) * 0.058f : 1.0f; /* it bursts out */
 +        if (p == 0 && sCut == 16) { /* the last push: it grows, but not over his face */
@@ -4037,13 +4117,15 @@ index 0000000..b190577
 +extern void Bt2Clash_Halo(Vec4 *from, Vec4 *to, s32 age, f32 w, s32 near);
 +extern void Bt2Clash_Glow(Vec4 *pos, s32 age, f32 r, f32 strong);
 +extern void Bt2Clash_Rays(Vec4 *pos, s32 age, f32 len, f32 strong);
++extern void Bt2Clash_Spill(Vec4 *pos, s32 age, f32 r, f32 strong);
 +extern void Bt2Clash_Cover(Vec4 *from, Vec4 *to, s32 age, f32 w);
 +extern void Bt2Clash_Veil(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, f32 along, f32 low, f32 high);
 +extern void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w);
 +extern void Bt2Clash_Burst(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, s32 behind);
 +static s32 sHaze;
 +extern void Bt2Clash_Ball(Vec4 *pos, s32 age, f32 r);
-+extern void Bt2Clash_Power(s32 id, s32 age, f32 ground, f32 glow, f32 veil, f32 bolts, s32 pale);
++extern void Bt2Clash_Arcs(Vec4 *pos, s32 age, f32 r, f32 ground, f32 strong);
++extern void Bt2Clash_Power(s32 id, s32 age, f32 ground, f32 glow, f32 veil, s32 pale);
 +static void dome_at(Vec4 *pos, Vec4 *along) { /* the dome's middle: on the ground, shoved by whoever pushes; along: from Gohan to Cell */
 +    Vec4 a, b;
 +    f32 push = Bt2Clash_Push(sAttack[0].age) * 8.0f;
@@ -4063,7 +4145,7 @@ index 0000000..b190577
 +    BtlCharApi_GetNodePos(id, 31, out);
 +    BtlCharApi_GetNodePos(id, 45, &other);
 +    Vec3_Sub(&way, &other, out);
-+    if (Vec3_Length(&way) < 5.0f) { out->x += way.x * 0.5f; out->y += way.y * 0.5f; out->z += way.z * 0.5f; }
++    if (Vec3_Length(&way) < 5.0f || (id == extra(1) && !sAttack[1].fired)) { /* (Cell keeps his ball between them as he thrusts them forward) */ out->x += way.x * 0.5f; out->y += way.y * 0.5f; out->z += way.z * 0.5f; }
 +    out->w = 1.0f;
 +}
 +extern void Bt2Clash_OnScreen(Vec4 *pos, s32 *out);
@@ -4090,9 +4172,43 @@ index 0000000..b190577
 +}
 +/* eft_a.c, eft_b.c: how strong light is at a place in the picture. The last push fills it: from his palms on it is
 +   all there, over Gohan himself it fades. */
++/* While they charge the light gets weaker from the chest of who is seen down to the ground: there it lay on it as a white patch. */
++static s32 sPlain, sOwnLight; /* sOwnLight: the scene draws, with the places of this very picture */
++extern s32 Port_Bt2Late(void);
++void Bt2Story_Plain(s32 on) { sPlain = on; } /* eft_z.c: what is drawn now is dust, not light */
++static f32 charge_low(s32 y) {
++    static s32 age = -1, chest, foot;
++    float v[3] = { 0.12f, 0.05f, 0.9f }; /* at the ground; from where to where: 0 the chest, 1 the ground */
++    s32 p = sCut == 5;
++    f32 t;
++    if (sPlain || !sStory.active || sStory.event != 659 || sCut < 1 || sCut > 6 || sCut == 4 || sAttack[p].attack == NULL || sAttack[p].fired || extra(p) < 0) { return 1.0f; }
++    if (age != sAttack[0].age) {
++        Vec4 at, low;
++        s32 a[4], b[4];
++        age = sAttack[0].age;
++        BtlCharApi_GetNodePos(extra(p), 3, &at);
++        BtlCharApi_GetNodePos(extra(p), 0, &low);
++        at.w = 1.0f;
++        t = low.y - at.y; /* (his feet can be behind the camera) */
++        low = at;
++        low.y += 1.0f;
++        Bt2Clash_OnScreen(&at, a);
++        Bt2Clash_OnScreen(&low, b);
++        chest = a[1];
++        foot = a[1] + (s32)((b[1] - a[1]) * t);
++    }
++    if (foot <= chest) { return 1.0f; }
++    Port_Bt2Beams(1083, v);
++    t = ((f32)(y - chest) / (foot - chest) - v[1]) / (v[2] - v[1]);
++    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t * t * (3.0f - 2.0f * t);
++    return 1.0f - (1.0f - v[0]) * t;
++}
 +f32 Bt2Story_LightAt(s32 x, s32 y, s32 whole) { /* whole: a round light around that place, not a corner of a shape */
 +    float v[3] = { 0.1f, 0.0f, 10.0f }, w[3] = { 0.3f, 0.35f, 0.3f };
 +    f32 q, t, far;
++    /* this game's light goes to a character's hand before the shot has him there: in its first picture it is still where the hand was */
++    if (sCut >= 1 && sCut <= 16 && !sOwnLight && !sPlain && sStory.active && sStory.event == 659 && sAttack[0].age - sCutAt <= Port_Bt2Late()) { return 0.0f; }
++    if (sCut >= 1 && sCut <= 6) { return charge_low(y); }
 +    if (!sStory.active || sStory.event != 659 || sCut != 16 || sAttack[0].attack == NULL || sSee[2] <= 0 || sAttack[0].age - sSeeAt > 2) { return 1.0f; }
 +    Port_Bt2Beams(1008, v);
 +    Port_Bt2Beams(1011, w);
@@ -4155,7 +4271,7 @@ index 0000000..b190577
 +          Bt2Clash_Skirt(&hand, &way, d, d * u[1]);
 +      } }
 +    { /* size for the distance, strength, how far ahead of the palm; of Gohan's and of Cell's */
-+        float v[3] = { 0.39f, 1.0f, 0.5f }, w[3] = { 0.24f, 0.5f, 0.3f }, q[3] = { 0.3f, 0.75f, 0.6f }; /* (before them: Gohan's, Cell's; how large) */
++        float v[3] = { 0.39f, 1.0f, 0.5f }, w[3] = { 0.3f, 0.7f, 0.35f }, q[3] = { 0.3f, 0.85f, 0.75f }; /* (before them: Gohan's, Cell's; how large) */
 +        f32 k = p == 0 ? (sCut == 12 || sCut == 7 ? 0.8f : sCut == 9 ? 0.75f : sCut == 15 ? 0.6f : 0.0f) : (sCut == 5 || sCut == 13 ? 1.0f : sCut == 10 ? 0.9f : 0.0f);
 +        Port_Bt2Beams(1038, v);
 +        Port_Bt2Beams(1039, w);
@@ -4167,6 +4283,11 @@ index 0000000..b190577
 +            mid.x += way.x * k * v[2]; mid.y += way.y * k * v[2]; mid.z += way.z * k * v[2];
 +            Bt2Clash_Burst(&mid, &way, sAttack[p].age, k, v[1], 1);
 +            Bt2Clash_Burst(&mid, &way, sAttack[p].age, k * q[2], v[1] * q[p] * (p == 0 && (sCut == 12 || sCut == 15) ? 0.3f : 1.0f), 0); /* (Goku's face stays clear, and in 15 his hand) */
++            if (p == 1) { /* it spills over his hand and his arm, as in BT2 */
++                float u[3] = { 0.15f, 0.62f, 0.55f }; /* size for the distance; how strong; on along the beam */
++                Port_Bt2Beams(1088, u);
++                Bt2Clash_Veil(&hand, &way, sAttack[p].age, u[0] * d * (since < 6 ? 0.4f + since * 0.1f : 1.0f), u[1], u[2], 0.05f, 1.1f);
++            }
 +            if (p == 0 && (sCut == 7 || sCut == 12)) { /* (15: Goku's open hand is beside the beam, nothing lies over it) */
 +                float u[3] = { 0.165f, 0.2f, 0.6f }; /* size for the distance; on, low: down over Goku's arm, his face stays clear */
 +                float high[3] = { 1.5f, 2.2f, 0.0f }; /* up over Goku's upper hand: 12, 7 */
@@ -4229,19 +4350,79 @@ index 0000000..b190577
 +        Bt2Clash_GroundGlow(&hand, foot.y, (sCut == 8 || sCut == 11 ? 70.0f : 46.0f) * v[1], (k > 1.0f ? 1.0f : k) * v[0]);
 +    }
 +}
++extern void Bt2Clash_Round(Vec4 *pos);
++static f32 ball_size(s32 p, f32 d) { /* as big in every shot, but never huge from afar (4: both of them from afar) */
++    float v[3] = { 0.7f, 0.7f, 0.0f }; /* Cell's, Gohan's */
++    f32 size = d * (p == 0 ? 0.18f : 0.15f);
++    Port_Bt2Beams(1081, v);
++    size *= v[p == 0];
++    return sCut == 4 && size > 5.5f ? 5.5f : size > 10.0f ? 10.0f : size;
++}
++static void cell_ball(Vec4 *pos, f32 *size) { /* a little out of his palms and to the camera: his fingers cut it in pieces */
++    float u[3] = { 0.45f, 1.5f, 0.0f };
++    Vec4 chest, out, far;
++    f32 on, d, near;
++    s32 id = extra(sAttack[1].who);
++    Port_Bt2Beams(1092, u);
++    palms(id, pos);
++    Vec3_Sub(&far, pos, Bt2Clash_Eye());
++    d = Vec3_Length(&far);
++    *size = ball_size(1, d);
++    BtlCharApi_GetNodePos(id, 3, &chest);
++    Vec3_Sub(&out, pos, &chest);
++    out.y = out.w = 0.0f;
++    on = Vec3_Length(&out);
++    on = on > 0.1f ? *size * u[0] / on : 0.0f;
++    pos->x += out.x * on; pos->z += out.z * on;
++    near = *size * u[1];
++    if (near > d * 0.45f) { near = d * 0.45f; }
++    pos->x -= far.x * near / d; pos->y -= far.y * near / d; pos->z -= far.z * near / d;
++    pos->w = 1.0f;
++    *size *= (d - near) / d; /* as large as it was */
++}
 +static void draw_charge(s32 p) {
 +    Vec4 pos;
-+    f32 grown;
++    f32 grown, size;
 +    s32 objId = extra(sAttack[p].who);
 +    grown = (sAttack[p].age - (p ? 100 : 15)) / 50.0f;
 +    if (sAttack[p].attack == NULL || sAttack[p].fired || grown <= 0.0f || objId < 0 || BtlCharApi_IsHidden(objId)) { return; }
 +    if (grown > 1.0f) { grown = 1.0f; }
-+    palms(objId, &pos);
-+    { Vec4 far;
-+      f32 size;
-+      Vec3_Sub(&far, &pos, Bt2Clash_Eye());
-+      size = Vec3_Length(&far) * (p == 0 ? 0.18f : 0.15f); /* as big in every shot, but never huge from afar */
-+      Bt2Clash_Ball(&pos, sAttack[p].age, (sCut == 4 && size > 5.5f ? 5.5f : size > 10.0f ? 10.0f : size) * grown); } /* (4: both of them from afar) */
++    if (p == 0) {
++        Vec4 far;
++        palms(objId, &pos);
++        Vec3_Sub(&far, &pos, Bt2Clash_Eye());
++        size = ball_size(0, Vec3_Length(&far)) * grown;
++    } else { /* blue under the light: on the yellow sky light alone turns white */
++        float v[3] = { 0.8f, 0.95f, 0.9f }; /* how large, how strong; the light in it */
++        Port_Bt2Beams(1089, v);
++        cell_ball(&pos, &size);
++        size *= grown;
++        Bt2Clash_Round(&pos);
++        Bt2Clash_Glow(&pos, sAttack[p].age, size * v[0] * 1.5f, v[1] * 0.3f); /* (its edge fades out) */
++        Bt2Clash_Glow(&pos, sAttack[p].age, size * v[0], v[1]);
++        size *= v[2];
++    }
++    Bt2Clash_Round(&pos);
++    Bt2Clash_Ball(&pos, sAttack[p].age, size);
++    if (sCut != 4) { /* its light on the hands and on him */
++        float v[3] = { 4.2f, 0.26f, 0.0f }, w[3] = { 4.6f, 0.28f, 0.0f }; /* how wide, how strong: Gohan's, Cell's */
++        Port_Bt2Beams(1096, v);
++        Port_Bt2Beams(1097, w);
++        if (p == 0) { Bt2Clash_Spill(&pos, sAttack[p].age, size * v[0], v[1] * grown); } else { Bt2Clash_Spill(&pos, sAttack[p].age, size * w[0], w[1] * grown); }
++    }
++    Bt2Clash_Round(NULL);
++}
++s32 Bt2Story_SoftRays(s32 objId, f32 *wide) { /* eft_o.c: the rays of what they charge with: 0: as in a fight; -1: none; else how strong * 256, and the haze around each: how wide, how strong */
++    float v[3] = { 0.78f, 2.5f, 0.19f }, gone = 0.0f;
++    s32 p = objId < 0 ? -1 : objId == extra(0) ? 0 : objId == extra(1) ? 1 : -1;
++    if (!sStory.active || sStory.event != 659 || p < 0 || sAttack[p].attack == NULL || (p == 0 && sAttack[p].fired)) { return 0; }
++    if (sAttack[p].fired) { /* Cell's: gone as soon as the beam is there */
++        gone = (sAttack[p].age - sAttack[p].fired + 1) / 4.0f;
++        if (gone >= 1.0f) { return -1; }
++    }
++    Port_Bt2Beams(1098, v);
++    wide[0] = v[1]; wide[1] = v[2] * (1.0f - gone);
++    return (s32)(v[0] * 256.0f * (1.0f - gone)) + 1;
 +}
 +/* As in BT2, the first shot with Goku begins in white light and he comes out of it. Under the subtitles (battle.c). */
 +void Bt2Story_DrawOpening(void) {
@@ -4383,11 +4564,17 @@ index 0000000..b190577
 +        sHaze = 1;
 +        Bt2Clash_Ground(&at, foot.y, r);
 +        sHaze = 0;
++        { float c[3] = { 0.62f, 0.5f, 1.0f }; /* a ragged light behind it: size, strength; lightning over it */
++          Vec4 none = { 0.0f, 0.0f, 0.0f, 0.0f }, mid = at;
++          Port_Bt2Beams(1087, c);
++          mid.y -= r * 0.25f;
++          if (c[1] > 0.0f) { Bt2Clash_Burst(&mid, &none, sAttack[0].age, r * c[0], c[1], 1); }
++          if (c[2] > 0.0f) { Bt2Clash_Arcs(&at, sAttack[0].age, r, foot.y, c[2]); } }
 +        Bt2Clash_Axis(sClashPos.y);
 +        Bt2Clash_Dome(&at, &along, sAttack[0].age, r, q, 1.0f, dense[0], dense[1], foot.y);
 +        at.x += along.x * q * r * 0.8f; at.z += along.z * q * r * 0.8f; at.y = sClashPos.y;
 +        sClashPos = at; /* the core sits in the seam */
-+        v[2] *= 0.7f;
++        v[2] *= 0.95f;
 +        v[1] = 0.0f;
 +    }
 +    Bt2Clash_Draw(&sClashPos, sAttack[0].age, sAttack[0].eye > 110.0f ? v[0] : v[4], v[1], v[2], v[3]);
@@ -4416,23 +4603,23 @@ index 0000000..b190577
 +    Bt2Clash_Gold(0);
 +}
 +f32 Bt2Story_AuraSize(s32 objId) { /* eft_n.c: BT2's golden aura fills the picture around Cell */
-+    float v[3] = { 1.7f, 2.0f, 1.0f };
++    float v[3] = { 1.0f, 2.0f, 1.0f };
 +    if (!sStory.active || sStory.event != 659) { return 1.0f; }
 +    Port_Bt2Beams(1026, v);
 +    if (objId == extra(0) && sGather != 0) { return 1.45f; }
 +    return objId == extra(1) ? (sPower != 0 ? v[1] : v[0]) : v[2];
 +}
 +static void gather_light(void) { /* Gohan's, as Cell's, a little weaker */
-+    float v[3] = { 0.45f, 0.06f, 0.4f };
++    float v[3] = { 0.12f, 0.02f, 0.4f };
 +    Vec4 foot;
 +    s32 id = extra(0);
 +    if (id < 0 || sGatherLight <= 0.0f || BtlCharApi_IsHidden(id) || !Bt2Cast_Shown(id)) { return; }
 +    Port_Bt2Beams(1031, v); /* behind him, over him, lightning */
 +    BtlCharApi_GetNodePos(id, 0, &foot);
-+    Bt2Clash_Power(id, sAttack[0].age, foot.y + 1.0f, v[0] * sGatherLight, v[1] * sGatherLight, v[2] * sGatherLight, 1);
++    Bt2Clash_Power(id, sAttack[0].age, foot.y + 1.0f, v[0] * sGatherLight, v[1] * sGatherLight, 1);
 +}
 +static void draw_power(void) {
-+    float v[3] = { 0.4f, 0.9f, 0.25f }, w[2] = { 1.0f, 0.45f };
++    float v[3] = { 0.08f, 0.9f, 0.25f }, w[2] = { 1.0f, 0.2f };
 +    f32 k;
 +    Vec4 foot;
 +    s32 id = extra(1), beam = sAttack[1].attack != NULL && !sAttack[1].fired && (sCut == 4 || sCut == 5);
@@ -4440,8 +4627,9 @@ index 0000000..b190577
 +    Port_Bt2Beams(1027, v); /* the light behind him: in his aura, when he gathers his strength; over him */
 +    BtlCharApi_GetNodePos(id, 0, &foot);
 +    k = sPower != 0 ? (sPower < 20 ? sPower / 20.0f : 1.0f) : beam ? w[1] : 0.0f; /* w: his lightning; how much of all this before his beam */
-+    Bt2Clash_Power(id, sPowerAge++, foot.y + 1.0f, v[0] + (v[1] - v[0]) * k, v[2] * k, w[0] * k, 0);
++    Bt2Clash_Power(id, sPowerAge++, foot.y + 1.0f, v[0] + (v[1] - v[0]) * k, v[2] * k, 0);
 +}
++extern f32 BtlCharApi_GetHeight(s32 objId);
 +/* The last push tears at the picture: this game's own zoom blur, streaming away from Gohan, who stays sharp. BT2 has it there too. */
 +static void push_blur(void) {
 +    extern void StgBlur_SetPasses(s32 view, s32 passes);
@@ -4454,17 +4642,40 @@ index 0000000..b190577
 +    static s32 was;
 +    float v[3] = { 3.4f, 3.0f, 0.0f }, w[3] = { 14.0f, 90.0f, 126.0f }; /* how far; how strong: at him, half way, at the edges */
 +    f32 k = sStory.active && sStory.event == 659 && sCut == 16 && sAttack[0].attack != NULL ? surge() : 0.0f;
++    s32 who = 0, dome = 0, warm = 0;
 +    s32 at[4];
 +    Vec4 pos;
-+    if (k <= 0.0f || extra(0) < 0) {
++    if (sStory.active && sStory.event == 659 && sCut >= 5 && sCut <= 15 && sCut != 14 && sAttack[0].attack != NULL && sAttack[1].attack != NULL) {
++        /* as long as they push the picture is a little soft towards its edges, as in BT2, and jerks as a beam is fired */
++        static const f32 kSoft[11] = { 1.0f, 1.0f, 1.0f, 0.8f, 1.0f, 1.0f, 0.8f, 0.7f, 0.8f, 0.0f, 0.8f };
++        float s[3] = { 2.0f, 3.0f, 1.3f }, t[3] = { 0.0f, 26.0f, 74.0f }; /* how far, passes, how much more as it is fired; how strong: at him, half way, at the edges */
++        s32 p = sCut == 5 || sCut == 10 || sCut == 13, since = sAttack[p].age - sAttack[p].fired;
++        Port_Bt2Beams(1085, s);
++        Port_Bt2Beams(1086, t);
++        if (sAttack[p].fired) {
++            who = sAttack[p].who;
++            dome = sCut == 8 || sCut == 11;
++            k = kSoft[sCut - 5] * (since < 5 ? since * 0.2f : 1.0f);
++            if ((sCut == 5 || sCut == 6) && since < 16) { t[1] *= 1.0f + s[2] * (16 - since) / 16.0f; t[2] *= 1.0f + 0.6f * s[2] * (16 - since) / 16.0f; }
++            v[0] = s[0]; v[1] = s[1];
++            w[0] = t[0]; w[1] = t[1]; w[2] = t[2] > 126.0f ? 126.0f : t[2];
++        }
++    }
++    if (k <= 0.0f && sStory.active && sStory.event == 659 && sCut >= 1 && sCut < CUT_OVER && extra(0) >= 0) { /* far too faint to be seen: the first picture it is drawn in has a grey square, whatever its strength */
++        k = 1.0f;
++        v[0] = 0.0f; v[1] = 1.0f;
++        w[0] = w[1] = 0.0f; w[2] = 1.0f;
++        warm = 1;
++    }
++    if (k <= 0.0f || extra(who) < 0) {
 +        if (was) { StgBlur_SetColor0(0, 0x808080); StgBlur_SetColor1(0, 0x808080); StgBlur_SetColor2(0, 0x808080); StgBlur_SetColor3(0, 0x808080); StgBlur_SetScale(0, 2.0f, 2.0f, 2.0f); StgBlur_SetPasses(0, 3); }
 +        was = 0;
 +        return;
 +    }
 +    was = 1;
-+    Port_Bt2Beams(1036, v);
-+    Port_Bt2Beams(1037, w);
-+    BtlCharApi_GetNodePos(extra(0), 3, &pos);
++    if (sCut == 16 && !warm) { Port_Bt2Beams(1036, v); Port_Bt2Beams(1037, w); }
++    BtlCharApi_GetNodePos(extra(who), 3, &pos);
++    if (dome) { Vec4 along; dome_at(&pos, &along); pos.y -= 12.0f; }
 +    pos.w = 1.0f;
 +    Bt2Clash_OnScreen(&pos, at);
 +    pos.x = (at[0] - 0x7000) / 4096.0f - 1.0f;
@@ -4479,7 +4690,7 @@ index 0000000..b190577
 +    StgBlur_SetColor0(0, (u32)(w[0] * k) << 24 | 0x808080);
 +    StgBlur_SetColor1(0, (u32)(w[1] * k) << 24 | 0x808080);
 +    StgBlur_SetColor2(0, (u32)(w[2] * k) << 24 | 0x808080);
-+    StgBlur_SetColor3(0, 0x40808080);
++    StgBlur_SetColor3(0, sCut == 16 ? 0x40808080 : (u32)(w[1] * k) << 24 | 0x808080);
 +}
 +void Bt2Story_DrawScene(void) { /* btl_scene.c: after the battle's own effects */
 +    s32 p;
@@ -4501,6 +4712,7 @@ index 0000000..b190577
 +        if (jump || (sCut == 4 && since < 22) || ((sCut == CUT_HIT || sCut == CUT_HIT + 1) && since < 8)) { Port_Bt2Cut(); }
 +    }
 +    if (!sStory.active || sStory.event != 659 || DemoCam_GetLength() <= 0.0f) { return; }
++    sOwnLight = 1;
 +    gather_light();
 +    draw_power();
 +    sOnGround = 1;
@@ -4511,6 +4723,7 @@ index 0000000..b190577
 +    draw_clash();
 +    sOnGround = 0;
 +    draw_blast();
++    sOwnLight = 0;
 +}
 +/* Dust and smoke of BT2's attacks, out of the puffs of this game's ground dust (eft_z.c): four at a time, `near` to `far` from pos. */
 +typedef struct PuffArg {
@@ -4606,7 +4819,7 @@ index 0000000..b190577
 +    }
 +    if (!sAttack[0].fired || !sAttack[1].fired) {
 +        if (!hum && sAttack[0].age >= 15) { hum = 1; scene_sound(0x2E, 0x30); scene_sound(HUM, 0x20); }
-+        if (cut != sCut && sCut == 5) { Snd_StopSe(BANK_FIGHT, HUM); scene_sound(0x2E, 0x34); scene_sound(HUM, 0x2A); }
++        if (cut != sCut && sCut == 5) { Snd_StopSe(BANK_FIGHT, HUM); scene_sound(0x2E, 0x1E); scene_sound(HUM, 0x17); } /* (Cell's: a little quieter than Gohan's) */
 +        if (cut != sCut && sCut == 6) { scene_sound(HUM, 0x24); }
 +    }
 +    cut = sCut;
@@ -4634,7 +4847,7 @@ index 0000000..b190577
 +    }
 +    held = now == was ? held + 1 : 0;
 +    if (now != was || (now && held % 20 == 0 && !Snd_IsLoopSe(BANK_FIGHT, CHARGE_LOOP))) {
-+        float v[3] = { 90.0f, 76.0f, 25.0f };
++        float v[3] = { 32.0f, 20.0f, 5.0f };
 +        Port_Bt2Beams(1032, v); /* start, loop, loop when he is not seen */
 +        if (was) { Snd_StopSe(BANK_FIGHT, CHARGE_LOOP); }
 +        if (now && !was) { scene_sound(CHARGE_START, (s32)v[0]); }
@@ -4707,8 +4920,8 @@ index 0000000..b190577
 +    static s32 on;
 +    s32 id = extra(1), want = sStory.event == 659 && sAttack[1].attack != NULL && sAttack[1].who >= 0 && !sAttack[1].fired && (sCut == 4 || sCut == 5);
 +    if (id < 0) { on = 0; return; }
-+    if (want && !on) { EftAura_Command(id, 0); EftAura_Command(id, 2); EftBolt_Enable(id); }
-+    if (!want && on) { EftAura_Command(id, 7); EftBolt_Disable(id); }
++    if (want && !on) { EftAura_Command(id, 0); EftAura_Command(id, 2); }
++    if (!want && on) { EftAura_Command(id, 7); }
 +    on = want;
 +}
 +/* Gohan, from when the ball in his hand begins until he fires: his aura, this game's own charge-up and light around him. */
@@ -4725,6 +4938,25 @@ index 0000000..b190577
 +   fighters, never in the middle. */
 +extern void EftGndDust_Haze(Vec4 *at, s32 n, Vec4 *way, f32 speed, s32 size, f32 grow, s32 life, s32 fade, s32 warm, u8 *rgba);
 +extern s32 Bt2Clash_Ahead(Vec4 *pos);
++/* How much of a cloud of dust or smoke is seen: it stays at the sides of the picture and leaves the fighters, their beams and the
++   dome alone. half: its size, in sixteenths. (-1 in shot 13: the smoke of Vegeta's blast.) */
++f32 Bt2Story_DustAt(Vec4 *pos, f32 half, s32 who) { /* eft_z.c, eft_g.c */
++    float v[3] = { 0.42f, 0.34f, 0.45f }; /* from where, over how much (1 = half the picture); how much of its size counts */
++    s32 at[4];
++    f32 x, d;
++    Vec4 far;
++    if (!sStory.active || sStory.event != 659 || sCut < 1 || sCut >= CUT_HIT || (who == -1 && sCut == 13)) { return 1.0f; }
++    if (!Bt2Clash_Ahead(pos)) { return 0.0f; }
++    Port_Bt2Beams(1093, v);
++    Vec3_Sub(&far, pos, Bt2Clash_Eye());
++    far.w = 0.0f;
++    d = Vec3_Length(&far);
++    Bt2Clash_OnScreen(pos, at);
++    x = (at[0] - 0x7000) / 4096.0f - 1.0f;
++    x = (x < 0.0f ? -x : x) - half * 433.0f / (d > 1.0f ? d : 1.0f) / 4096.0f * v[2];
++    x = (x - v[0]) / v[1];
++    return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x * x * (3.0f - 2.0f * x);
++}
 +static s32 haze_places(Vec4 *foot, Vec4 *at, s32 n) { /* on the ground, at a side of the picture, further away than the fighter */
 +    s32 tries, got = 0, on[4];
 +    f32 near;
@@ -4740,13 +4972,13 @@ index 0000000..b190577
 +        Bt2Clash_OnScreen(&p, on);
 +        x = (on[0] - 0x7000) / 4096.0f - 1.0f; y = (on[1] - 0x7200) / 3584.0f - 1.0f;
 +        if (sCut == 16 && x < 0.0f) { continue; } /* (his beam is there) */
-+        if ((x < 0.0f ? -x : x) < 0.62f || (x < 0.0f ? -x : x) > 1.15f || y > 1.1f) { continue; }
++        if ((x < 0.0f ? -x : x) < 0.7f || (x < 0.0f ? -x : x) > 1.25f || y > 1.1f) { continue; }
 +        at[got++] = p;
 +    }
 +    return got;
 +}
 +static void side_haze(void) {
-+    float v[3] = { 120.0f, 0.014f, 0.35f }, w[3] = { 30.0f, 9.0f, 0.0f }, q[3] = { 104.0f, 86.0f, 76.0f }; /* size, growth, speed; alpha, every; colour */
++    float v[3] = { 135.0f, 0.016f, 0.5f }, w[3] = { 58.0f, 7.0f, 0.0f }, q[3] = { 150.0f, 122.0f, 104.0f }; /* size, growth, speed; alpha, every; colour */
 +    static s32 cut;
 +    s32 p = sCut == 5 || sCut == 8 || sCut == 10 || sCut == 11 || sCut == 13, id, i, fresh;
 +    Vec4 foot, way, at[4];
@@ -4773,7 +5005,7 @@ index 0000000..b190577
 +/* Slight dust that rises behind who charges. */
 +extern f32 BtlCharApi_GetHeight(s32 objId);
 +static void charge_dust(void) {
-+    float v[3] = { 60.0f, 0.02f, 0.16f }, w[3] = { 20.0f, 5.0f, 0.3f }, q[3] = { 150.0f, 126.0f, 98.0f }; /* size, growth, speed; alpha, every, how high; colour */
++    float v[3] = { 66.0f, 0.022f, 0.2f }, w[3] = { 30.0f, 5.0f, 0.35f }, q[3] = { 150.0f, 126.0f, 98.0f }; /* size, growth, speed; alpha, every, how high; colour */
 +    static s32 cut;
 +    s32 p, i, k;
 +    if (sStory.event != 659 || Port_Bt2Fast() || sCut < 1 || sCut > 6) { cut = 0; return; }
@@ -4812,6 +5044,39 @@ index 0000000..b190577
 +    }
 +    cut = sCut;
 +}
++/* Dust that is blown away: from the feet of who fires. */
++s32 Bt2Story_FromAbove(void) { return sStory.event == 659 && sCut == 8; } /* eft_z.c: the ground is seen from above */
++static void blown_dust(void) {
++    float v[3] = { 90.0f, 0.03f, 0.9f }, w[3] = { 64.0f, 2.0f, 12.0f }, q[3] = { 166.0f, 138.0f, 116.0f }; /* size, growth, speed; alpha, every, how long; colour */
++    s32 p, i;
++    Vec4 at[4], way;
++    u8 rgba[4];
++    if (sStory.event != 659 || Port_Bt2Fast() || sCut < 5 || sCut > 11 || sAttack[0].attack == NULL) { return; }
++    Port_Bt2Beams(1070, v);
++    Port_Bt2Beams(1071, w);
++    Port_Bt2Beams(1072, q);
++    rgba[0] = (u8)q[0]; rgba[1] = (u8)q[1]; rgba[2] = (u8)q[2]; rgba[3] = (u8)w[0];
++    for (p = 0; p < 2; p++) {
++        s32 id = extra(sAttack[p].who), since = sAttack[p].age - sAttack[p].fired;
++        Vec4 foot, on;
++        f32 tall;
++        if (sAttack[p].attack == NULL || !sAttack[p].fired || since > (s32)w[2] || since % (s32)w[1] != 0 || id < 0 || BtlCharApi_IsHidden(id)) { continue; }
++        BtlCharApi_GetNodePos(id, 0, &foot);
++        tall = BtlCharApi_GetHeight(id);
++        wave_to(p, &on);
++        Vec3_Sub(&on, &foot, &on); /* back, away from the beam, to both sides */
++        on.y = on.w = 0.0f;
++        if (Vec3_Length(&on) < 1.0f) { continue; }
++        Vec3_Normalize(&on, &on);
++        { f32 side = (since / (s32)w[1]) & 1 ? 1.0f : -1.0f;
++          way.x = on.x * 0.75f - on.z * side * 0.66f; way.y = 0.0f; way.z = on.z * 0.75f + on.x * side * 0.66f; way.w = 0.0f; }
++        for (i = 0; i < 4; i++) {
++            f32 far = tall * (0.35f + dice(100) * 0.009f);
++            at[i].x = foot.x + way.x * far; at[i].z = foot.z + way.z * far; at[i].y = foot.y - tall * (0.12f + dice(100) * 0.003f); at[i].w = 1.0f;
++        }
++        EftGndDust_Haze(at, 4, &way, v[2], (s32)v[0], v[1], 8, 30, 2, rgba);
++    }
++}
 +static void attack_time(void) {
 +    s32 p;
 +    for (p = 0; p < 3; p++) { if (sAttack[p].attack != NULL) { sAttack[p].age++; } }
@@ -4824,6 +5089,7 @@ index 0000000..b190577
 +    cell_charges();
 +    gohan_charges();
 +    charge_dust();
++    blown_dust();
 +}
 +/* It is seen too while the one who threw it is out of the shot; but not in
 +   a picture of its target taken from between the two, which would be all light. */
@@ -5305,11 +5571,29 @@ index 0000000..b190577
 +}
 +/* Whoever has the lightning of a Super Saiyan 2 or 3 in a fight has it in the scenes too. */
 +extern s32 EftBolt_Ready(void);
++s32 Bt2Story_BoltPace(s32 objId) { /* eft_n.c: how many at once * 256 + how rare; 0: as in a fight */
++    static const u8 kGohan[][3] = { { 6, 2, 8 }, { 7, 2, 6 }, { 10, 3, 6 }, { 16, 3, 4 }, { 17, 1, 16 } }; /* from which shot of the beams on, how many, how rare */
++    s32 p = objId < 0 ? -1 : objId == extra(0) ? 0 : objId == extra(1) ? 1 : -1, i;
++    float v[3] = { 2.0f, 12.0f, 0.0f };
++    if (!sStory.active || sStory.event != 659 || p < 0) { return 0; }
++    if (p == 0) { /* Gohan's grows: hardly any as they talk, the most in his last push */
++        if (sCut < 1) { i = sStory.line < 10 ? sStory.line : 10; v[0] = i < 7 ? 1.0f : 2.0f; v[1] = 36.0f - i * 1.8f; }
++        for (i = 0; i < (s32)(sizeof(kGohan) / sizeof(kGohan[0])); i++) { if (sCut >= kGohan[i][0]) { v[0] = kGohan[i][1]; v[1] = kGohan[i][2]; } }
++    } else if (sPower != 0) { v[0] = 3.0f; v[1] = 2.0f; } /* Cell has his from the start, the most as he gathers his strength */
++    else { v[1] = sCut < 1 ? 5.0f : 3.0f; }
++    Port_Bt2Beams(1094 + p, v);
++    return (s32)v[0] << 8 | (v[1] < 1.0f ? 1 : (s32)v[1]);
++}
++s32 Bt2Story_FirstPicture(void) { return sStory.active && sStory.event == 659 && sCut >= 1 && sAttack[0].age - sCutAt <= 1; } /* eft_o.c */
 +extern s32 BtlCharApi_ObjGetParamFlags0(s32 id);
 +static void body_lightning(void) {
 +    s32 i;
 +    if (!EftBolt_Ready() || Port_Bt2Fast()) { return; }
 +    for (i = 0; i < CAST_MAX; i++) {
++        if (sStory.event == 659 && i == 1) { /* Cell has some of it until he is hit */
++            if (extra(1) >= 0) { if (sCut < CUT_HIT) { EftBolt_Enable(extra(1)); } else { EftBolt_Disable(extra(1)); } }
++            continue;
++        }
 +        if (extra(i) >= 0 && (BtlCharApi_ObjGetParamFlags0(extra(i)) & 0xC)) { EftBolt_Enable(extra(i)); }
 +    }
 +}
@@ -5708,6 +5992,7 @@ index 0000000..b190577
 +/* A battle has ended: 1 = the next battle of the part is set up, 0 = the part is over (after its result screen). */
 +s32 Bt2Story_Next(void) {
 +    s32 flags = BattleResult_GetFlags();
++    if (Port_Bt2Again()) { Port_Bt2Log("test: the same scene again", sPart.scene, 0); start_scene(sPart.scene); return 1; }
 +    if (sPart.state == PART_FIGHT) {
 +        Port_Bt2Log("fight over: result", flags, sPart.rule);
 +        if (flags & 8) { sPart.state = PART_NONE; return 0; } /* left through the pause menu */
@@ -6499,10 +6784,23 @@ index 840c168..514c5b6 100644
              ret = 1;
          }
 diff --git a/src/battle/eft_g.c b/src/battle/eft_g.c
-index b2256e5..b2611f9 100644
+index b2256e5..6801386 100644
 --- a/src/battle/eft_g.c
 +++ b/src/battle/eft_g.c
-@@ -1492,6 +1492,12 @@ void EftBoundMgr_Disable(void) {
+@@ -1049,6 +1049,12 @@ void EftSmoke_Draw(EftTask *task) {
+         if (part->life != 0) {
+             life = part->life;
+             alpha = work->arg.alpha;
++#ifdef PORT
++            { extern f32 Bt2Story_DustAt(Vec4 *pos, f32 half, s32 who); /* bt2_story.c: this stage's smoke stood behind the dome */
++              Vec4 seen = part->pos;
++              seen.w = 1.0f;
++              alpha *= Bt2Story_DustAt(&seen, 160.0f, 0); }
++#endif
+             if (life < fade) {
+                 alpha = alpha * (f32)life / (f32)fade;
+             }
+@@ -1492,6 +1498,12 @@ void EftBoundMgr_Disable(void) {
      }
  }
  
@@ -6515,7 +6813,7 @@ index b2256e5..b2611f9 100644
  /* Turns the low bits of a shot's flag word into the attribute mask of the fighter's animation events. */
  u64 EftShot_AttrMaskFromBits(u64 bits) {
      u64 mask = (bits << 8) & 0x200;
-@@ -1557,6 +1563,10 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
+@@ -1557,6 +1569,10 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
          return 0x36;
      }
      mask = EftShot_AttrMaskFromBits(bits);
@@ -6526,7 +6824,7 @@ index b2256e5..b2611f9 100644
      r = BtlCharApi_ObjTestAttr(objId, mask);
      if (r != 0) {
          return BtlCharApi_ObjGetAttrKind(objId, mask);
-@@ -1566,7 +1576,11 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
+@@ -1566,7 +1582,11 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
  
  /* 1 when the definition of a character's slot has flag 0x2000. */
  s32 EftShot_IsSlotFlag2000(s32 chr, s32 slot) {
@@ -6538,7 +6836,7 @@ index b2256e5..b2611f9 100644
      EftShotSlot *s = &c->slot[slot];
  
      if (s->def->flags & 0x2000) {
-@@ -1654,7 +1668,11 @@ void EftShot_SetCurSlot(s32 chr, s32 slot) {
+@@ -1654,7 +1674,11 @@ void EftShot_SetCurSlot(s32 chr, s32 slot) {
  
  /* Slot a character is using, -1 for none. */
  s32 EftShot_GetCurSlot(s32 chr) {
@@ -6550,7 +6848,7 @@ index b2256e5..b2611f9 100644
  
      return c->curSlot;
  }
-@@ -1751,6 +1769,9 @@ void EftShotChar_Update(void) {
+@@ -1751,6 +1775,9 @@ void EftShotChar_Update(void) {
  
      for (i = 0; i < gEftShot->count; i++) {
          chr = &gEftShot->chr[i];
@@ -6560,7 +6858,7 @@ index b2256e5..b2611f9 100644
          if (!BtlCharApi_IsInTechnique(i) && !BtlCharApi_IsInSkill(i)) {
              chr->curSlot = -1;
          }
-@@ -1797,6 +1818,12 @@ s32 EftShot_InitSlot(s32 chr, s32 slot, void *pack) {
+@@ -1797,6 +1824,12 @@ s32 EftShot_InitSlot(s32 chr, s32 slot, void *pack) {
      }
      s->pack = pack;
      s->def = &c->def[slot];
@@ -6574,7 +6872,7 @@ index b2256e5..b2611f9 100644
      return 1;
  }
 diff --git a/src/battle/eft_h.c b/src/battle/eft_h.c
-index 45a0346..0c58a8f 100644
+index 45a0346..4c839c1 100644
 --- a/src/battle/eft_h.c
 +++ b/src/battle/eft_h.c
 @@ -310,6 +310,9 @@ void EftShot_CreateSlotTask(s32 chr, s32 slot) {
@@ -6603,16 +6901,16 @@ index 45a0346..0c58a8f 100644
      }
 +#ifdef PORT
 +    { extern s32 Bt2Story_SkipsPart(s32 objId, s32 n, s32 kind, s32 phase, s32 begins); /* bt2_story.c */
-+      if (Bt2Story_SkipsPart(objId, n, def->kind, part->phase, flags & EFT_CMD_START)) { return 0; } }
++      if (Bt2Story_SkipsPart(objId, n, def->kind, part->phase, flags & EFT_CMD_START)) { return started && !(f & 4) ? EFT_CMD_STOP | EFT_CMD_FADE : 0; } } /* (one that is there already ends) */
 +#endif
      pf = part->flags;
      if (pf & 2) {
          if (def->kind == 0x11 || def->kind == 0xF) {
 diff --git a/src/battle/eft_i.c b/src/battle/eft_i.c
-index 5b07bea..1787aa2 100644
+index 5b07bea..ac90d06 100644
 --- a/src/battle/eft_i.c
 +++ b/src/battle/eft_i.c
-@@ -576,6 +576,11 @@ void EftEmit_SpawnType12(EftEmitSet *set, EftEmitHandles *handles, s32 flags, s3
+@@ -576,6 +576,21 @@ void EftEmit_SpawnType12(EftEmitSet *set, EftEmitHandles *handles, s32 flags, s3
  /* EftEmit_Spawn for the set's own fighter: object id and node come from the set's owner, arg7 is 1. */
  void EftEmit_SpawnOwn(EftEmitSet *set, EftEmitState *state, EftEmitNodes *nodes, Vec4 *pos, Vec4 *dir, s32 type,
                        s32 idx, s32 flags, f32 scale) {
@@ -6620,6 +6918,16 @@ index 5b07bea..1787aa2 100644
 +    extern f32 Bt2Story_SizeOf(s32 objId); /* bt2_story.c: an attack of a BT2 event is wider in the shots from afar */
 +    extern f32 Bt2Story_PartSize(s32 objId, s32 n);
 +    scale *= Bt2Story_SizeOf(set->owner->objId) * Bt2Story_PartSize(set->owner->objId, set->grp[type].first + idx);
++    extern s32 Bt2Story_PartPlace(s32 objId, s32 n, Vec4 *pos);
++    EftEmitNodes moved;
++    Vec4 at;
++    if (Bt2Story_PartPlace(set->owner->objId, set->grp[type].first + idx, &at)) { /* the scene has one node for all of them */
++        s32 i;
++        moved = *nodes;
++        for (i = 0; i < EFT_EMIT_NODES; i++) { moved.n[i][0].pos = moved.n[i][1].pos = at; }
++        nodes = &moved;
++        pos = &at;
++    }
 +#endif
      EftEmit_Spawn(set, state, nodes, pos, dir, set->owner->objId, set->owner->param->node, 1, type, idx, flags,
                    scale);
@@ -6779,7 +7087,7 @@ index 9df395a..2f1675c 100644
                      } else {
                          Vec3_Copy(&w->pos, &task->hitPos);
 diff --git a/src/battle/eft_n.c b/src/battle/eft_n.c
-index 88447c3..a963e83 100644
+index 88447c3..1e957e3 100644
 --- a/src/battle/eft_n.c
 +++ b/src/battle/eft_n.c
 @@ -267,6 +267,10 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
@@ -6914,7 +7222,23 @@ index 88447c3..a963e83 100644
          if (!gPool->started || BtlCharApi_IsModelNew(i)) {
              EftAura_UpdateLightning(i);
          }
-@@ -2036,3 +2089,878 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
+@@ -1901,6 +1954,15 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
+             count = 3;
+         }
+     }
++#ifdef PORT
++    { /* in Cell against Gohan they come as the scene wants them, with pauses */
++        extern s32 Bt2Story_BoltPace(s32 objId); /* bt2_story.c: how many at once * 256 + how rare; 0: as in a fight */
++        extern void Port_Bt2Log(const char *what, int a, int b);
++        s32 pace = Bt2Story_BoltPace(objId);
++        if (pace) { count = work->boltCount <= 0 && rand() % (pace & 0xFF) == 0 ? pace >> 8 : 0; }
++        if (pace && count) { Port_Bt2Log("lightning, on whom, how many", objId, count); }
++    }
++#endif
+     if (count > 0) {
+         spawned = 1;
+         side = work->side;
+@@ -2036,3 +2098,951 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
          }
      }
  }
@@ -6926,6 +7250,23 @@ index 88447c3..a963e83 100644
 +extern void EftGfx_DrawPolyScaledZ(ClashVert *verts, s32 blend, s32 a2, s32 a3, s32 front, s32 flip, u64 tex0, f32 zScale);
 +extern f32 sinf(f32 x);
 +extern f32 cosf(f32 x);
++/* Sine and cosine out of a table: the lights below ask for tens of thousands in a picture, and the game's own took a quarter of its time there. */
++#define WAVES 4096
++static f32 clash_sin(f32 a) {
++    static f32 table[WAVES + 1];
++    static s32 made;
++    f32 at = a * (WAVES / 6.2831853f), low;
++    s32 i = (s32)at;
++    if (!made) {
++        for (made = 0; made <= WAVES; made++) { table[made] = sinf(made * (6.2831853f / WAVES)); }
++    }
++    if (at < 0.0f) { i--; } /* down, not towards 0 */
++    at -= (f32)i;
++    i &= WAVES - 1;
++    low = table[i];
++    return low + (table[i + 1] - low) * at;
++}
++static f32 clash_cos(f32 a) { return clash_sin(a + 1.5707963f); }
 +static s32 sClashGold;
 +void Bt2Clash_Gold(s32 on) { sClashGold = on; } /* a yellow blast instead of a blue beam */
 +static f32 sClashGround = 1.0e9f, sClashFoot = 1.0f; /* light that fades out towards the ground, from so far above it */
@@ -6985,17 +7326,19 @@ index 88447c3..a963e83 100644
 +    Vec3_Cross(y, n, x);
 +}
 +static void clash_at(Vec4 *out, Vec4 *o, Vec4 *x, Vec4 *y, f32 angle, f32 r) {
-+    f32 c = cosf(angle) * r, s = sinf(angle) * r;
++    f32 c = clash_cos(angle) * r, s = clash_sin(angle) * r;
 +    out->x = o->x + x->x * c + y->x * s;
 +    out->y = o->y + x->y * c + y->y * s;
 +    out->z = o->z + x->z * c + y->z * s;
 +    out->w = 1.0f;
 +}
 +/* a round light, `edge` its colour at the rim; every other spoke of `rays` weaker */
++static f32 sClashRound = 1.0f; /* how much lower discs are: these scenes have BT2's narrow view, which makes them eggs */
 +static void clash_disc(Vec4 *o, Vec4 *n, f32 r0, f32 r1, Vec4 *middle, Vec4 *edge, f32 rays, s32 blend) {
 +    Vec4 x, y, a, b, c, d, e2 = *edge, m2 = *middle;
 +    s32 i;
 +    clash_plane(n, &x, &y);
++    y.x *= sClashRound; y.y *= sClashRound; y.z *= sClashRound;
 +    e2.w *= rays;
 +    m2.w *= rays;
 +    for (i = 0; i < 40; i++) {
@@ -7023,7 +7366,7 @@ index 88447c3..a963e83 100644
 +    return (f32)(s32)((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
 +}
 +static f32 clash_soft(f32 a, f32 t) { /* -1 to 1, smooth, and without a seam all around */
-+    return 0.5f * sinf(a * 5.0f + t * 1.1f) + 0.3f * sinf(a * 11.0f - t * 1.7f + 1.0f) + 0.2f * sinf(a * 23.0f + t * 2.9f + 2.0f);
++    return 0.5f * clash_sin(a * 5.0f + t * 1.1f) + 0.3f * clash_sin(a * 11.0f - t * 1.7f + 1.0f) + 0.2f * clash_sin(a * 23.0f + t * 2.9f + 2.0f);
 +}
 +static f32 clash_mix(f32 a, f32 b, f32 t) { return a + (b - a) * (t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t); }
 +/* A beam seen from inside it: white light behind `to`, blue streaks that shoot in at him from all around, and himself a
@@ -7067,12 +7410,12 @@ index 88447c3..a963e83 100644
 +            continue;
 +        }
 +        for (i = 0; i <= TURNS; i++) {
-+            f32 a = (i % TURNS) * (6.2831853f / TURNS), t = age * 0.22f + layer * 9.0f, spoke = clash_soft(a, t) * 0.6f + 0.4f * sinf(a * 37.0f + t);
++            f32 a = (i % TURNS) * (6.2831853f / TURNS), t = age * 0.22f + layer * 9.0f, still = 2.0f * clash_soft(a, 0.0f), spoke = clash_soft(a, t) * 0.6f + 0.4f * clash_sin(a * 37.0f + t);
 +            for (k = 0; k < RINGS; k++) {
-+                f32 q = at[k], run = sinf(q * 5.5f + age * 0.75f + 2.0f * clash_soft(a, 0.0f)), m1 = (q - 0.35f) * 0.42f + (q > 0.2f ? 0.16f * spoke + 0.08f * run : 0.0f), dark = 0.0f;
++                f32 q = at[k], run = clash_sin(q * 5.5f + age * 0.75f + still), m1 = (q - 0.35f) * 0.42f + (q > 0.2f ? 0.16f * spoke + 0.08f * run : 0.0f), dark = 0.0f;
 +                clash_at(&now[k], &o, &x, &y, a, q * d * far * 0.62f);
 +                for (b = 0; b < 7; b++) { /* thin at him, broad at the screen's edge */
-+                    f32 off = a - streak[b] - 0.05f * sinf(age * 0.13f + b * 2.0f), wide = 0.09f + 0.035f * q, in = (q - 0.5f - 0.12f * sinf(age * 0.8f + b * 1.7f)) * 1.3f, e;
++                    f32 off = a - streak[b] - 0.05f * clash_sin(age * 0.13f + b * 2.0f), wide = 0.09f + 0.035f * q, in = (q - 0.5f - 0.12f * clash_sin(age * 0.8f + b * 1.7f)) * 1.3f, e;
 +                    e = 1.0f - off * off / (wide * wide);
 +                    if (e > 0.0f && in > 0.0f) { e *= in > 1.0f ? 1.0f : in; if (e > dark) { dark = e; } }
 +                }
@@ -7173,12 +7516,10 @@ index 88447c3..a963e83 100644
 +        was[0] = now[0]; was[1] = now[1]; was[2] = now[2]; m0 = m1;
 +    }
 +}
-+/* Somebody gathers all his strength: golden light behind him and a little over him, and
-+   thick lightning. glow, veil, bolts: how strong. */
-+void Bt2Clash_Power(s32 id, s32 age, f32 ground, f32 glow, f32 veil, f32 bolts, s32 pale_light) { /* pale: before the blue sky gold would turn green */
++/* Somebody gathers all his strength: golden light behind him and a little over him. glow, veil: how strong. */
++void Bt2Clash_Power(s32 id, s32 age, f32 ground, f32 glow, f32 veil, s32 pale_light) { /* pale: before the blue sky gold would turn green */
 +    Vec4 at, n, back, gold = { 255.0f, 176.0f, 52.0f, 74.0f }, hot = { 255.0f, 226.0f, 140.0f, 86.0f }, pale = { 255.0f, 240.0f, 200.0f, 80.0f };
-+    f32 tall = BtlCharApi_GetHeight(id), beat = 1.0f + 0.05f * sinf(age * 0.31f) + 0.03f * sinf(age * 0.83f);
-+    s32 i, k;
++    f32 tall = BtlCharApi_GetHeight(id), beat = 1.0f + 0.05f * clash_sin(age * 0.31f) + 0.03f * clash_sin(age * 0.83f);
 +    if (pale_light) { gold.x = 200.0f; gold.y = 205.0f; gold.z = 235.0f; gold.w = 56.0f; hot.x = 255.0f; hot.y = 238.0f; hot.z = 205.0f; }
 +    BtlCharApi_GetNodePos(id, 3, &at);
 +    at.w = 1.0f;
@@ -7202,35 +7543,45 @@ index 88447c3..a963e83 100644
 +        clash_soft_disc(&back, &n, tall * 0.8f * beat, ground, &pale, veil);
 +    }
 +    sClashSort = 1.0f;
-+    for (i = 0; bolts > 0.0f && i < 4; i++) {
-+        s32 clock = age + i * 3, turn = clock / 9, t = clock % 9;
-+        Vec4 p[9], a, b, white = { 255.0f, 250.0f, 255.0f, 124.0f }, violet = { 170.0f, 120.0f, 255.0f, 60.0f };
-+        f32 wide[9], far[9], lit[9], near = 1.0e9f, live = (t < 2 ? 0.55f + 0.45f * t : (9 - t) / 8.0f) * bolts, turnTo = clash_some(i + 7, turn) * 6.2832f;
-+        if (clash_some(i, turn) > 0.75f) { continue; } /* a pause */
-+        BtlCharApi_GetNodePos(id, 2 + (s32)(clash_some(i + 11, turn) * 40.0f), &a);
-+        b = a;
-+        b.x += cosf(turnTo) * tall * 0.6f; b.z += sinf(turnTo) * tall * 0.6f;
-+        b.y -= tall * (0.75f * clash_some(i + 3, turn) - 0.2f);
-+        for (k = 0; k < 9; k++) {
-+            f32 q = k / 8.0f, off = tall * 0.11f * (k == 0 ? 0.0f : 1.0f);
-+            p[k].x = a.x + (b.x - a.x) * q + (clash_some(i * 31 + k, turn + 1) - 0.5f) * off * 2.0f;
-+            p[k].y = a.y + (b.y - a.y) * q + (clash_some(i * 31 + k, turn + 2) - 0.5f) * off * 2.0f;
-+            p[k].z = a.z + (b.z - a.z) * q + (clash_some(i * 31 + k, turn + 3) - 0.5f) * off * 2.0f;
++    Vu0Cur_Pop();
++}
++/* Lightning that runs over the dome and leaps off its rim, a new one every few frames. */
++void Bt2Clash_Arcs(Vec4 *pos, s32 age, f32 r, f32 ground, f32 strong) {
++    enum { BOLTS = 9, N = 12 };
++    Vec4 n, x, y;
++    s32 i, k;
++    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
++    n.w = 0.0f;
++    Vec3_Normalize(&n, &n);
++    clash_plane(&n, &x, &y);
++    Vu0Cur_Push();
++    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
++    clash_sort(pos, 1.65f);
++    for (i = 0; i < BOLTS; i++) {
++        s32 span = 9 + i % 4, clock = age + i * 5, turn = clock / span, t = clock % span, n2 = 0;
++        Vec4 p[N], white = { 235.0f, 246.0f, 255.0f, 120.0f }, glow = { 96.0f, 120.0f, 255.0f, 62.0f };
++        f32 wide[N], far[N], lit[N], live = (t < 2 ? 0.5f + 0.5f * t : (span - t) / (f32)(span - 1)) * strong;
++        f32 a = -3.1415927f * (0.04f + 0.92f * clash_some(i, turn)) * (y.y > 0.0f ? 1.0f : -1.0f), s = 0.55f + 0.5f * clash_some(i + 20, turn), go = (clash_some(i + 40, turn) - 0.5f) * 0.16f, out = (clash_some(i + 60, turn) - 0.35f) * 0.06f;
++        if (clash_some(i + 80, turn) > 0.7f) { continue; } /* a pause */
++        for (k = 0; k < N; k++) {
++            f32 h = s < 1.0f ? sqrtf(1.0f - s * s) : 0.0f, big = r * 1.02f;
++            p[k].x = pos->x + (n.x * h + (x.x * clash_cos(a) + y.x * clash_sin(a)) * s) * big;
++            p[k].y = pos->y + (n.y * h + (x.y * clash_cos(a) + y.y * clash_sin(a)) * s) * big;
++            p[k].z = pos->z + (n.z * h + (x.z * clash_cos(a) + y.z * clash_sin(a)) * s) * big;
 +            p[k].w = 1.0f;
-+            wide[k] = tall * 0.02f * (1.0f - 0.6f * q);
-+            lit[k] = live * (k == 8 ? 0.0f : 1.0f);
-+            { Vec4 to; /* one that comes past the camera: no wedge across the picture */
-+              f32 away;
-+              Vec4_Sub(&to, &p[k], V(&gBtlCamView->pos));
-+              to.w = 0.0f;
-+              away = Vec3_Length(&to);
-+              if (wide[k] > away * 0.008f) { wide[k] = away * 0.008f; }
-+              if (away < near) { near = away; } }
-+            far[k] = wide[k] * 3.2f;
++            if (p[k].y > ground - 1.0f) { break; }
++            wide[k] = r * 0.0075f * (1.0f - 0.6f * k / (N - 1.0f));
++            far[k] = wide[k] * 3.4f;
++            lit[k] = live * (k == 0 ? 0.5f : 1.0f);
++            n2 = k + 1;
++            a += go + (clash_some(i * 31 + k, turn + 1) - 0.5f) * 0.13f;
++            s += out + (clash_some(i * 31 + k, turn + 2) - 0.5f) * 0.11f;
++            s = s < 0.2f ? 0.2f : s > 1.28f ? 1.28f : s;
 +        }
-+        if (near < tall * 0.55f) { continue; }
-+        clash_strip(p, 9, far, &violet, &violet, lit, 1);
-+        clash_strip(p, 9, wide, &white, &violet, lit, 1);
++        if (n2 < 4) { continue; }
++        lit[n2 - 1] = 0.0f;
++        clash_strip(p, n2, far, &glow, &glow, lit, 1);
++        clash_strip(p, n2, wide, &white, &glow, lit, 1);
 +    }
 +    sClashSort = 1.0f;
 +    Vu0Cur_Pop();
@@ -7262,6 +7613,7 @@ index 88447c3..a963e83 100644
 +    n.w = 0.0f;
 +    Vec3_Normalize(&n, &n);
 +    clash_plane(&n, &x, &y);
++    y.x *= sClashRound; y.y *= sClashRound; y.z *= sClashRound;
 +    Vu0Cur_Push();
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    clash_under(pos, &x, &y, age, r, strong, 0.0f);
@@ -7271,7 +7623,7 @@ index 88447c3..a963e83 100644
 +/* The dome where the beams meet, around this game's Spirit Bomb, painted as in the film: white light, blue only towards its
 +   rim, which fades far out into the sky; a broad soft blue band where the two push each other, from which paler ones run
 +   back over it to both sides. along: from one to the other; q: how far along the band is, -1 to 1. */
-+static f32 clash_wave(f32 a, f32 t) { return 0.6f * sinf(a * 3.0f + t) + 0.4f * sinf(a * 7.0f - t * 1.3f + 1.0f); } /* broad ones only */
++static f32 clash_wave(f32 a, f32 t) { return 0.6f * clash_sin(a * 3.0f + t) + 0.4f * clash_sin(a * 7.0f - t * 1.3f + 1.0f); } /* broad ones only */
 +static void clash_ring(Vec4 *was, Vec4 *now, Vec4 *c0, Vec4 *c1, s32 n, s32 first, s32 middle) { /* the strip between two rows of places */
 +    s32 k;
 +    for (k = 0; !first && k < n - 1; k++) {
@@ -7350,15 +7702,15 @@ index 88447c3..a963e83 100644
 +    clash_sort(pos, 1.5f);
 +    for (b = 0; b < 5; b++) { /* the one between them; two on either side that run away from it */
 +        f32 go = b == 0 ? 0.0f : (((age * 2 + (b & 2 ? 75 : 0)) % 150) / 150.0f), mid = b == 0 ? q : q + (b & 1 ? 1.0f : -1.0f) * (0.2f + 0.95f * go);
-+        f32 dark = b == 0 ? 0.74f : 0.3f * sinf(go * 3.1415927f), wide = b == 0 ? 0.25f : 0.13f + 0.1f * go;
++        f32 dark = b == 0 ? 0.74f : 0.3f * clash_sin(go * 3.1415927f), wide = b == 0 ? 0.25f : 0.13f + 0.1f * go;
 +        for (i = 0; i <= 26; i++) {
 +            f32 f = -0.75f + i * 0.09f, fade = i < 7 ? i / 7.0f : 1.0f, m = mid + 0.045f * clash_wave(f * 0.8f + b, age * 0.1f), w = wide * (1.0f + 0.22f * clash_wave(f * 1.3f + b * 2.0f, -age * 0.12f));
 +            for (k = 0; k < BAND; k++) {
-+                f32 e = m + over[k] * w, h = cosf(e) * r, u = cosf(f) * h, v = sinf(f) * h, edge;
++                f32 e = m + over[k] * w, h = clash_cos(e) * r, u = clash_cos(f) * h, v = clash_sin(f) * h, edge;
 +                Vec4 l;
-+                now[k].x = pos->x + along->x * sinf(e) * r + side.x * v;
-+                now[k].y = pos->y + along->y * sinf(e) * r + side.y * v - u;
-+                now[k].z = pos->z + along->z * sinf(e) * r + side.z * v;
++                now[k].x = pos->x + along->x * clash_sin(e) * r + side.x * v;
++                now[k].y = pos->y + along->y * clash_sin(e) * r + side.y * v - u;
++                now[k].z = pos->z + along->z * clash_sin(e) * r + side.z * v;
 +                now[k].w = 1.0f;
 +                Vec4_Sub(&l, &now[k], pos);
 +                edge = ((l.x * n.x + l.y * n.y + l.z * n.z) / r - last) * 3.5f; /* it goes over into the rim */
@@ -7373,7 +7725,7 @@ index 88447c3..a963e83 100644
 +        Vec4 white = { 255.0f, 255.0f, 255.0f, 0.0f }, near;
 +        f32 close = 1.0f - r * 1.02f / d;
 +        near.x = eye->x + (core.x - eye->x) * close; near.y = eye->y + (core.y - eye->y) * close; near.z = eye->z + (core.z - eye->z) * close; near.w = 1.0f;
-+        white.w = 112.0f * (1.0f + 0.05f * sinf(age * 0.21f));
++        white.w = 112.0f * (1.0f + 0.05f * clash_sin(age * 0.21f));
 +        clash_sort(pos, 1.6f);
 +        sClashGround = near.y + (ground + r * 0.3f - core.y) * close; sClashFoot = r * 0.75f * close; /* (the same places, seen from the eye) */
 +        clash_soft_disc(&near, &n, r * 0.7f * close, 1.0e9f, &white, strong);
@@ -7411,9 +7763,9 @@ index 88447c3..a963e83 100644
 +        Vec3_Cross(&side, &way, &out);
 +        Vec3_Normalize(&side, &side);
 +        for (k = 0; k < 7; k++) {
-+            f32 z = at[k] * half * (1.0f + 0.08f * sinf(q * 40.0f - age * 0.55f + k * 1.9f));
++            f32 z = at[k] * half * (1.0f + 0.08f * clash_sin(q * 40.0f - age * 0.55f + k * 1.9f));
 +            now[k].x = p.x + side.x * z; now[k].y = p.y + side.y * z; now[k].z = p.z + side.z * z; now[k].w = 1.0f;
-+            c1[k].x = light->x; c1[k].y = light->y; c1[k].z = light->z; c1[k].w = thick[k] * fade * (sClashRun > 0.0f ? 1.0f - sClashRun * (0.5f + 0.5f * sinf(i * 0.8f - age * 0.32f)) : 1.0f);
++            c1[k].x = light->x; c1[k].y = light->y; c1[k].z = light->z; c1[k].w = thick[k] * fade * (sClashRun > 0.0f ? 1.0f - sClashRun * (0.5f + 0.5f * clash_sin(i * 0.8f - age * 0.32f)) : 1.0f);
 +        }
 +        for (k = 0; i > 0 && k < 6; k++) {
 +            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
@@ -7505,7 +7857,7 @@ index 88447c3..a963e83 100644
 +    Vu0Cur_Push();
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    for (i = 0; i < 5; i++) {
-+        f32 t = at[i] + 0.14f * sinf(age * 0.05f + i * 2.0f), glow = strong * (0.8f + 0.2f * sinf(age * 0.22f + i * 1.7f)), w = 0.02f + 0.005f * sinf(age * 0.15f + i);
++        f32 t = at[i] + 0.14f * clash_sin(age * 0.05f + i * 2.0f), glow = strong * (0.8f + 0.2f * clash_sin(age * 0.22f + i * 1.7f)), w = 0.02f + 0.005f * clash_sin(age * 0.15f + i);
 +        hot.w = 95.0f * glow;
 +        cool.w = 26.0f * glow;
 +        clash_at(&a, &m, &x, &y, t - w, len);
@@ -7549,7 +7901,7 @@ index 88447c3..a963e83 100644
 +}
 +static f32 clash_jolt(s32 age) { /* every now and then one of them pushes, 0 to 1 and back */
 +    s32 k = age % 37;
-+    return k < 16 ? 0.5f - 0.5f * cosf(k * 0.3927f) : 0.0f; /* (it swells and sinks: a jump would flicker) */
++    return k < 16 ? 0.5f - 0.5f * clash_cos(k * 0.3927f) : 0.0f; /* (it swells and sinks: a jump would flicker) */
 +}
 +void Bt2Clash_GroundGlow(Vec4 *pos, f32 ground, f32 r, f32 strong) { /* a beam lights the ground below it, softly */
 +    Vec4 up = { 0.0f, -1.0f, 0.0f, 0.0f }, o = *pos, middle = { 70.0f, 140.0f, 255.0f, 62.0f * strong }, pale = { 45.0f, 105.0f, 235.0f, 26.0f * strong }, none = { 25.0f, 70.0f, 200.0f, 0.0f };
@@ -7564,12 +7916,57 @@ index 88447c3..a963e83 100644
 +    Vu0Cur_Pop();
 +}
 +f32 Bt2Clash_Push(s32 age) { /* who is winning, -1 to 1 */
-+    return 0.62f * sinf(age * 0.05f) + 0.2f * sinf(age * 0.17f + 1.0f) + ((age / 37) & 1 ? 0.18f : -0.18f) * clash_jolt(age);
++    return 0.62f * clash_sin(age * 0.05f) + 0.2f * clash_sin(age * 0.17f + 1.0f) + ((age / 37) & 1 ? 0.18f : -0.18f) * clash_jolt(age);
 +}
 +f32 Bt2Clash_Jolt(s32 age) { return clash_jolt(age); }
++/* The light an orb throws on the hands, the body and the air around it: wide, weak, without an edge, and in front of all of them,
++   so that nothing cuts it. */
++void Bt2Clash_Spill(Vec4 *pos, s32 age, f32 r, f32 strong) {
++    static const f32 at[9] = { 0.0f, 0.1f, 0.2f, 0.32f, 0.45f, 0.58f, 0.72f, 0.86f, 1.0f };
++    Vec4 n, m = *pos, a = { 70.0f, 145.0f, 255.0f, 0.0f }, b = a;
++    f32 d;
++    s32 i;
++    strong *= 1.0f + 0.07f * clash_sin(age * 0.35f);
++    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
++    n.w = 0.0f;
++    d = Vec3_Length(&n);
++    Vec3_Normalize(&n, &n);
++    m.x += n.x * d * 0.55f; m.y += n.y * d * 0.55f; m.z += n.z * d * 0.55f; m.w = 1.0f;
++    r *= 0.45f;
++    Vu0Cur_Push();
++    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
++    for (i = 0; i < 8; i++) {
++        f32 s = 1.0f - at[i], t = 1.0f - at[i + 1];
++        a.w = 128.0f * strong * s * s * s;
++        b.w = 128.0f * strong * t * t * t;
++        clash_disc(&m, &n, r * at[i], r * at[i + 1], &a, &b, 1.0f, 1);
++    }
++    Vu0Cur_Pop();
++}
++void Bt2Clash_Round(Vec4 *pos) { /* what is drawn at pos next is round on the screen; NULL: as the view has it */
++    extern f32 Port_WideFactor(void);
++    extern void Bt2Clash_OnScreen(Vec4 *pos, s32 *out);
++    Vec4 n, x, y, a, b;
++    s32 o[4], p[4], q[4];
++    f32 across, down;
++    sClashRound = 1.0f;
++    if (pos == NULL) { return; }
++    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
++    n.w = 0.0f;
++    Vec3_Normalize(&n, &n);
++    clash_plane(&n, &x, &y);
++    a = b = *pos;
++    a.x += x.x; a.y += x.y; a.z += x.z;
++    b.x += y.x; b.y += y.y; b.z += y.z;
++    Bt2Clash_OnScreen(pos, o); Bt2Clash_OnScreen(&a, p); Bt2Clash_OnScreen(&b, q);
++    across = (f32)(p[0] - o[0]); down = (f32)(q[1] - o[1]);
++    across = across < 0.0f ? -across : across; down = down < 0.0f ? -down : down;
++    if (across > 8.0f && down > 8.0f) { sClashRound = across * 1.1666667f * Port_WideFactor() / down; }
++    if (sClashRound < 0.6f || sClashRound > 1.6f) { sClashRound = 1.0f; }
++}
 +void Bt2Clash_Ball(Vec4 *pos, s32 age, f32 r) { /* a Kamehameha being charged */
 +    Vec4 white = { 235.0f, 245.0f, 255.0f, 128.0f }, blue = { 40.0f, 120.0f, 255.0f, 120.0f }, deep = { 10.0f, 60.0f, 255.0f, 80.0f }, none = { 0.0f, 30.0f, 255.0f, 0.0f }, n;
-+    f32 beat = 1.0f + 0.06f * sinf(age * 0.35f);
++    f32 beat = 1.0f + 0.06f * clash_sin(age * 0.35f);
 +    Vu0Cur_Push();
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
@@ -7613,7 +8010,7 @@ index 88447c3..a963e83 100644
 +    if (behind) { clash_under(&o, &x, &y, age, r * 1.15f, strong * 0.3f, 0.0f); } /* so that it is blue over the brown ground as well */
 +    sClashSort = 1.0f;
 +    for (i = 0; i <= 72; i++) {
-+        f32 g = (i % 72) * 0.08726646f, along = 1.0f + 0.35f * lean * (cosf(g) * toX + sinf(g) * toY);
++        f32 g = (i % 72) * 0.08726646f, along = 1.0f + 0.35f * lean * (clash_cos(g) * toX + clash_sin(g) * toY);
 +        for (k = 0; k < 5; k++) {
 +            clash_at(&now[k], &o, &x, &y, g, r * at[k] * along * (1.0f + rag[k] * clash_soft(g, t + k * 0.4f)));
 +            c1[k] = light[k];
@@ -7628,8 +8025,8 @@ index 88447c3..a963e83 100644
 +    for (i = behind ? 0 : 36; i < 36; i++) { /* the streaks: each comes up, grows and is gone, and then comes at another place */
 +        static const f32 on[4] = { 0.12f, 0.4f, 0.7f, 1.0f }, bright[4] = { 1.0f, 0.62f, 0.24f, 0.0f };
 +        s32 span = 26 + (i * 7) % 15, turn = (age + i * 11) / span;
-+        f32 u = (f32)((age + i * 11) % span) / span, up = sinf(u * 3.1415927f), g = (i + clash_some(turn, i)) * 0.17453293f, w, len;
-+        f32 to = cosf(g) * toX + sinf(g) * toY, low = sinf(g) * y.y;
++        f32 u = (f32)((age + i * 11) % span) / span, up = clash_sin(u * 3.1415927f), g = (i + clash_some(turn, i)) * 0.17453293f, w, len;
++        f32 to = clash_cos(g) * toX + clash_sin(g) * toY, low = clash_sin(g) * y.y;
 +        Vec4 m0, a0, b0, m1, a1, b1, h0, h1;
 +        low = low < -0.2f ? 1.0f : low > 0.6f ? 0.0f : (0.6f - low) * 1.25f; /* the ground would cut them off */
 +        up *= up;
@@ -7677,7 +8074,7 @@ index 88447c3..a963e83 100644
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    sClashFront = 1;
 +    for (i = 0; i <= 48; i++) {
-+        f32 g = (i % 48) * 0.13089969f, side = cosf(g), down = sinf(g), wave = clash_soft(g, age * 0.16f);
++        f32 g = (i % 48) * 0.13089969f, side = clash_cos(g), down = clash_sin(g), wave = clash_soft(g, age * 0.16f);
 +        if (along > 0.0f) {
 +            side *= side * toX > 0.0f ? 1.5f : 0.58f;
 +            down *= down * y.y > 0.0f ? 1.1f : high;
@@ -7714,7 +8111,7 @@ index 88447c3..a963e83 100644
 +        Vec3_Cross(&side, way, &out);
 +        Vec3_Normalize(&side, &side);
 +        for (k = 0; k < 7; k++) {
-+            f32 z = at[k] * w * (1.0f + 0.1f * sinf(q * 14.0f - age * 0.55f + k * 2.1f) + 0.06f * sinf(q * 31.0f - age * 0.8f + k));
++            f32 z = at[k] * w * (1.0f + 0.1f * clash_sin(q * 14.0f - age * 0.55f + k * 2.1f) + 0.06f * clash_sin(q * 31.0f - age * 0.8f + k));
 +            now[k].x = p.x + side.x * z; now[k].y = p.y + side.y * z; now[k].z = p.z + side.z * z; now[k].w = 1.0f;
 +            c1[k] = col[k];
 +            c1[k].w *= fade;
@@ -7736,9 +8133,9 @@ index 88447c3..a963e83 100644
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    cam = *V(&gBtlCamView->pos);
 +    if (disc > 0.0f) {
-+        n.x = sinf(age * 0.21f);
-+        n.y = 0.45f * cosf(age * 0.13f);
-+        n.z = cosf(age * 0.21f);
++        n.x = clash_sin(age * 0.21f);
++        n.y = 0.45f * clash_cos(age * 0.13f);
++        n.z = clash_cos(age * 0.21f);
 +        n.w = 0.0f;
 +        Vec3_Normalize(&n, &n);
 +        pale.w *= disc;
@@ -7749,9 +8146,9 @@ index 88447c3..a963e83 100644
 +        for (i = 0; i < 11; i++) {
 +            f32 r = radius * (0.5f + 0.07f * ((i * 7) % 11)), a0 = i * 2.4f + age * (i & 1 ? 0.085f : -0.07f), dir = i & 1 ? -1.0f : 1.0f;
 +            Vec4 was[5];
-+            n.x = sinf(i * 2.1f) * 0.75f;
++            n.x = clash_sin(i * 2.1f) * 0.75f;
 +            n.y = 0.9f;
-+            n.z = cosf(i * 3.7f) * 0.75f;
++            n.z = clash_cos(i * 3.7f) * 0.75f;
 +            n.w = 0.0f;
 +            Vec3_Normalize(&n, &n);
 +            clash_plane(&n, &x, &y);
@@ -7783,7 +8180,7 @@ index 88447c3..a963e83 100644
 +        }
 +    }
 +    if (core > 0.0f) {
-+        f32 beat = 1.0f + 0.03f * sinf(age * 0.21f);
++        f32 beat = 1.0f + 0.03f * clash_sin(age * 0.21f);
 +        Vec4_Sub(&n, &cam, pos);
 +        Vec3_Normalize(&n, &n);
 +        clash_disc(pos, &n, 0.0f, radius * 0.24f * core * beat, &white, &white, 1.0f, 1);
@@ -7794,10 +8191,20 @@ index 88447c3..a963e83 100644
 +}
 +#endif
 diff --git a/src/battle/eft_o.c b/src/battle/eft_o.c
-index 2e6afa9..39034b7 100644
+index 2e6afa9..7aaa1cf 100644
 --- a/src/battle/eft_o.c
 +++ b/src/battle/eft_o.c
-@@ -220,6 +220,12 @@ void EftBoltTask_Draw(EftOTask *task) {
+@@ -211,6 +211,9 @@ void EftBoltTask_Draw(EftOTask *task) {
+     EftOBoltWork *w = task->work;
+     s32 *objId = &w->objId;
+ 
++#ifdef PORT
++    { extern s32 Bt2Story_FirstPicture(void); if (Bt2Story_FirstPicture()) { return; } } /* they are still where he was in the shot before */
++#endif
+     if (!BtlCharApi_IsHidden(*objId)) {
+         if (BtlScene_IsCharInView(*objId) && BtlCharApi_ObjTestFlagBit21(*objId)) {
+             alpha = 0.3f;
+@@ -220,6 +223,12 @@ void EftBoltTask_Draw(EftOTask *task) {
      }
  }
  
@@ -7810,7 +8217,7 @@ index 2e6afa9..39034b7 100644
  /* Init callback of the manager: the joint pool (100 per fighter), the task table and the two texture sets. */
  void EftBoltMgr_Init(EftOTask *task) {
      EftOBoltTex *t;
-@@ -228,7 +234,19 @@ void EftBoltMgr_Init(EftOTask *task) {
+@@ -228,7 +237,19 @@ void EftBoltMgr_Init(EftOTask *task) {
      gEftBoltPool = BtlPool_Alloc(BtlPool_GetCurrent(), sizeof(EftOBoltPool));
      memset(gEftBoltPool, 0, sizeof(EftOBoltPool));
      gEftBoltPool->count = BtlScene_GetCharCount();
@@ -7830,7 +8237,7 @@ index 2e6afa9..39034b7 100644
      gEftBoltPool->pool = BtlPool_Alloc(BtlPool_GetCurrent(), gEftBoltPool->max << 6);
      memset(gEftBoltPool->pool, 0, gEftBoltPool->max << 6);
      gEftBoltPool->tasks = BtlPool_Alloc(BtlPool_GetCurrent(), gEftBoltPool->count * 4);
-@@ -244,12 +262,18 @@ void EftBoltMgr_Init(EftOTask *task) {
+@@ -244,12 +265,18 @@ void EftBoltMgr_Init(EftOTask *task) {
      for (i = 0; i < gEftBoltPool->count; i++) {
          gEftBoltPool->tasks[i] = NULL;
      }
@@ -7849,7 +8256,7 @@ index 2e6afa9..39034b7 100644
      BtlPool_Free(BtlPool_GetCurrent(), gEftBoltPool->pool);
      BtlPool_Free(BtlPool_GetCurrent(), gEftBoltPool);
      gEftBoltPool = NULL;
-@@ -299,6 +323,16 @@ s32 EftBolt_Disable(s32 objId) {
+@@ -299,6 +326,16 @@ s32 EftBolt_Disable(s32 objId) {
      return 1;
  }
  
@@ -7866,6 +8273,46 @@ index 2e6afa9..39034b7 100644
  /* ---- effect pack part kind 2: rays ------------------------------------------------------------------------ */
  
  /* Creates a part. */
+@@ -513,10 +550,28 @@ void EftRays_Draw(EftOTask *task) {
+ 
+     if (!BtlScene_IsEffectHidden(arg->chr, arg->type)) {
+         ray = (EftRay *)List_GetHead(&w->list);
++#ifdef PORT
++        { extern s32 Bt2Story_BlueRays(s32 objId, Vec4 *pos); Bt2Story_BlueRays(arg->chr, &w->pos); }
++#endif
+         Vu0Cur_Push();
+         Vu0Cur_LoadMtx(&gBtlCamView->screenMtx);
+         for (; ray != NULL; ray = (EftRay *)List_GetNext(&ray->node)) {
+             if (ray->flags & 1) {
++#ifdef PORT
++                { extern s32 Bt2Story_SoftRays(s32 objId, f32 *wide); /* bt2_story.c */
++                  f32 haze[2];
++                  s32 soft = Bt2Story_SoftRays(arg->chr, haze);
++                  if (soft < 0) { continue; }
++                  if (soft) { /* a wide weak one around each: no hard edges */
++                      f32 len = ray->len, alpha = w->alpha;
++                      ray->len = len * haze[0]; w->alpha = alpha * haze[1];
++                      EftRays_DrawRay(w, ray);
++                      ray->len = len; w->alpha = alpha * soft / 256.0f;
++                      EftRays_DrawRay(w, ray);
++                      w->alpha = alpha;
++                      continue;
++                  } }
++#endif
+                 EftRays_DrawRay(w, ray);
+             }
+         }
+@@ -589,6 +644,10 @@ void EftRays_DrawRay(EftRays *w, EftRay *ray) {
+     color.y = rect->color.g * ray->col[1];
+     color.z = rect->color.b * ray->col[2];
+     color.w = rect->color.a * w->alpha;
++#ifdef PORT
++    { extern s32 Bt2Story_BlueRays(s32 objId, Vec4 *pos); /* bt2_story.c: Cell's Kamehameha is blue, and these are violet */
++      if (Bt2Story_BlueRays(w->arg.chr, NULL)) { color.x *= 0.5f; color.y *= 1.45f; } }
++#endif
+     color.x = EFT_RAYS_CLAMP(color.x, 0.0f, 255.0f);
+     color.y = EFT_RAYS_CLAMP(color.y, 0.0f, 255.0f);
+     color.z = EFT_RAYS_CLAMP(color.z, 0.0f, 255.0f);
 diff --git a/src/battle/eft_r.c b/src/battle/eft_r.c
 index 5d44b9d..0671b65 100644
 --- a/src/battle/eft_r.c
@@ -7948,7 +8395,7 @@ index 5d44b9d..0671b65 100644
  s32 EftCharge_Burst(s32 objId) {
      EftRTask *task = EftCharSlot_Get0(objId);
 diff --git a/src/battle/eft_u_b.c b/src/battle/eft_u_b.c
-index 8d29d40..ce56965 100644
+index 8d29d40..3febb5a 100644
 --- a/src/battle/eft_u_b.c
 +++ b/src/battle/eft_u_b.c
 @@ -344,6 +344,15 @@ void EftPtcl_FreePtcls(EftUPtclWork *w) {
@@ -7967,7 +8414,7 @@ index 8d29d40..ce56965 100644
  /* Creates `count` particles from the emitter's current values: life, spin, the three stages of speed, width and
     height, a direction inside the emitter's cone, a start offset and a drift, start and end colours and the fade
     times, each with a libc random part. Returns 0 when the pool runs out. */
-@@ -364,6 +373,37 @@ s32 EftPtcl_Spawn(EftUPtclWork *w, EftUPtclWork *w2, s32 count) {
+@@ -364,6 +373,46 @@ s32 EftPtcl_Spawn(EftUPtclWork *w, EftUPtclWork *w2, s32 count) {
      f32 to;
      f32 life;
      s32 i;
@@ -7989,7 +8436,16 @@ index 8d29d40..ce56965 100644
 +            calm.height[i] += calm.heightRange[i] * 0.5f; calm.heightRange[i] = 0.0f;
 +        }
 +        calm.widthPulseRange = calm.heightPulseRange = 0.0f;
-+        if (Bt2Story_Calm(w->arg.objId) >= 2) { /* this game's charge-up is white: gold, and he still shows in it (3: Gohan's, weaker) */
++        if (Bt2Story_Calm(w->arg.objId) == 4) { /* Cell charges his beam: this game's is golden, in this sky all of it was yellow */
++            f32 *v = &calm.color.x, *e = &calm.colorEnd.x, top = v[0] > v[1] ? v[0] : v[1], end = e[0] > e[1] ? e[0] : e[1];
++            static const f32 blue[4] = { 0.42f, 0.7f, 1.0f, 0.34f };
++            if (v[2] > top) { top = v[2]; }
++            if (e[2] > end) { end = e[2]; }
++            top = top > 255.0f ? 255.0f : top;
++            end = end > 255.0f ? 255.0f : end;
++            for (i = 0; i < 3; i++) { v[i] = top * blue[i]; e[i] = end * blue[i]; }
++            v[3] = (v[3] > 255.0f ? 255.0f : v[3]) * blue[3]; e[3] = (e[3] > 255.0f ? 255.0f : e[3]) * blue[3];
++        } else if (Bt2Story_Calm(w->arg.objId) >= 2) { /* this game's charge-up is white: gold, and he still shows in it (3: Gohan's, weaker) */
 +            f32 *v = &calm.color.x, *e = &calm.colorEnd.x;
 +            static const f32 gold[4] = { 1.0f, 0.72f, 0.24f, 0.36f };
 +            for (i = 0; i < 4; i++) { v[i] = (v[i] > 255.0f ? 255.0f : v[i]) * gold[i]; e[i] = (e[i] > 255.0f ? 255.0f : e[i]) * gold[i]; }
@@ -8005,7 +8461,7 @@ index 8d29d40..ce56965 100644
  
      while (n > 0) {
          p = EftPtcl_AllocPtcl(w);
-@@ -823,6 +863,22 @@ void EftPtcl_StepPtcls(EftUPtclWork *w, EftUPtclWork *w2) {
+@@ -823,6 +872,22 @@ void EftPtcl_StepPtcls(EftUPtclWork *w, EftUPtclWork *w2) {
  void EftPtcl_Emit(EftPtclWork *w, EftPtclWork *w2) {
      EftPtclCur *cur = &w->cur;
      s32 n = 0;
@@ -8029,10 +8485,10 @@ index 8d29d40..ce56965 100644
      while (w->emitTimer <= 0.0f) {
          s32 free = EFT_PTCL_MAX - gEftPtcl->used;
 diff --git a/src/battle/eft_z.c b/src/battle/eft_z.c
-index 98c2716..a22c333 100644
+index 98c2716..0ac4cf0 100644
 --- a/src/battle/eft_z.c
 +++ b/src/battle/eft_z.c
-@@ -1331,6 +1331,61 @@ void EftGndDustPuff_Init(EftZTask *task, EftGndDustArg *arg) {
+@@ -1331,6 +1331,51 @@ void EftGndDustPuff_Init(EftZTask *task, EftGndDustArg *arg) {
      }
  }
  
@@ -8080,30 +8536,51 @@ index 98c2716..a22c333 100644
 +        }
 +    }
 +}
-+/* 0 in the middle of the picture, 1 at its sides */
-+static f32 haze_side(Vec4 *pos) {
-+    s32 at[4];
-+    f32 x;
-+    extern void Bt2Clash_OnScreen(Vec4 *pos, s32 *out);
-+    Bt2Clash_OnScreen(pos, at);
-+    x = (at[0] - 0x7000) / 4096.0f - 1.0f;
-+    x = ((x < 0.0f ? -x : x) - 0.42f) / 0.45f;
-+    return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x * x * (3.0f - 2.0f * x);
-+}
 +#endif
  /* Kind 0 term. */
  void EftGndDustPuff_Term(EftZTask *task) {
      EftGndDustEmit *w = task->work;
-@@ -1370,6 +1425,9 @@ void EftGndDustPuff_Draw(EftZTask *task) {
+@@ -1363,17 +1408,40 @@ void EftGndDustPuff_Draw(EftZTask *task) {
+     EftGndDustPart *p = (EftGndDustPart *)List_GetHead(&w->parts);
+     Vec4 color;
+     Vec4 pos;
++#ifdef PORT
++    extern void Bt2Story_Plain(s32 on); /* bt2_story.c */
++#endif
+ 
++#ifdef PORT
++    Bt2Story_Plain(1);
++#endif
+     Vu0Cur_Push();
+     Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+     while (p != NULL) {
          Vec4_Set(&color, p->color.x * w->arg.bright, p->color.y * w->arg.bright, p->color.z * w->arg.bright,
                   p->color.w * p->alpha);
          Vec3_Add(&pos, &p->pos, &p->base);
 +#ifdef PORT
-+        if (w->arg.chr <= -2) { pos.w = 1.0f; if (w->arg.chr == -2) { color.w *= haze_side(&pos); } }
++        { extern f32 Bt2Story_DustAt(Vec4 *pos, f32 half, s32 who); /* bt2_story.c: only at the sides of the picture */
++          pos.w = 1.0f;
++          color.w *= Bt2Story_DustAt(&pos, (f32)p->scale * w->arg.scale * p->size.x, w->arg.chr); }
++#endif
++#ifdef PORT
++        if (w->arg.chr <= -2) { /* haze lies flat and stands on the ground: the ground would cut it off in a straight line */
++            extern s32 Bt2Story_FromAbove(void);
++            s32 above = Bt2Story_FromAbove();
++            f32 wide = (f32)p->scale * p->size.x, high = above ? wide : wide * 0.5f;
++            pos.y -= high * 0.05f; /* (a sprite's size is in sixteenths) */
++            EftGfx_DrawSprite(&pos, &color, wide, high, 0.0f, 0.0f, 1.0f, 1.0f, above ? p->angle : p->angle * 0.06f, w->arg.blend, 0, w->tex);
++        } else
 +#endif
          EftGfx_DrawSprite(&pos, &color, (f32)p->scale * w->arg.scale * p->size.x, (f32)p->scale * w->arg.scale * p->size.y, 0.0f, 0.0f, 1.0f, 1.0f, p->angle, w->arg.blend, 0, w->tex);
          p = (EftGndDustPart *)List_GetNext(&p->link);
      }
+     Vu0Cur_Pop();
++#ifdef PORT
++    Bt2Story_Plain(0);
++#endif
+ }
+ 
+ /* Kind 1 init: binds to the fighter and emits the first particles. */
 diff --git a/src/battle/stg_c.c b/src/battle/stg_c.c
 index f3af031..37f3d20 100644
 --- a/src/battle/stg_c.c
@@ -8449,6 +8926,52 @@ index a2e883f..253f3ea 100644
      default:
          gProgress->mode = 4;
          break;
+diff --git a/src/sys/dma.c b/src/sys/dma.c
+index 8418b69..8d9ae4b 100644
+--- a/src/sys/dma.c
++++ b/src/sys/dma.c
+@@ -59,6 +59,31 @@ void Dma_AddNext(void *addr, u32 *retTag) {
+     gDmaCur = tag;
+ }
+ 
++#ifdef PORT
++/* The lights and the dust of a BT2 scene do not fit in 1 MB of display list (what comes after it is overwritten). While
++   one runs the lists are in memory of the port's; the game's own two buffers stay where they are. */
++#define DMA_STORY_SIZE 0x400000
++static void Dma_StoryBuffers(void) {
++    extern s32 Bt2Story_Active(void);
++    extern unsigned Port_GameHeapMore(int size);
++    static u32 own[2], more[2];
++    static s32 on;
++    s32 want = Bt2Story_Active() != 0, i;
++    if (want == on) { return; }
++    if (want && more[0] == 0) {
++        more[0] = Port_GameHeapMore(DMA_STORY_SIZE);
++        more[1] = Port_GameHeapMore(DMA_STORY_SIZE);
++        if (more[0] == 0 || more[1] == 0) { more[0] = 0; return; }
++    }
++    if (want) { own[0] = gDmaBuf[0]; own[1] = gDmaBuf[1]; }
++    gDmaBufSize = want ? DMA_STORY_SIZE : DMA_BUF_SIZE;
++    for (i = 0; i < 2; i++) {
++        gDmaBuf[i] = want ? more[i] : own[i];
++        gDmaBufEnd[i] = gDmaBuf[i] + gDmaBufSize;
++    }
++    on = want;
++}
++#endif
+ /* Closes the display list with a GS FINISH and an END tag, sends it on VIF1 and switches to the other buffer. */
+ void Dma_Flush(void) {
+     u32 *p = gDmaCur;
+@@ -80,6 +105,9 @@ void Dma_Flush(void) {
+     p[3] = 0;
+     Dma_SendVif1(gDmaBuf[gDmaBufIdx]);
+     gDmaBufIdx ^= 1;
++#ifdef PORT
++    Dma_StoryBuffers();
++#endif
+     gDmaCur = (u32 *)gDmaBuf[gDmaBufIdx];
+ }
+ 
 diff --git a/src/sys/fade.c b/src/sys/fade.c
 index 137a957..0b02810 100644
 --- a/src/sys/fade.c
