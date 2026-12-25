@@ -68,7 +68,8 @@ Two parts of the story were changed further.
 ### Gohan vs Cell
 
 We remade the final beam struggle to be closer to the anime. Cell fires BT3's Solar Kamehameha, Goku and Gohan the Father-Son
-Kamehameha, and the beams meet in a dome of light under a darkened sky. The flares at their hands, the soft blur and the dust
+Kamehameha, and the beams meet in a dome of light under a darkened sky. Goku and Gohan's beam has rough blue and white edges,
+as if painted by hand, and small bolts of lightning flicker over Cell. The flares at their hands, the soft blur and the dust
 follow BT2's look, and in the end Cell melts away into blue light. The shots, animations and voices are still BT2's.
 
 <table>
@@ -87,7 +88,7 @@ follow BT2's look, and in the end Cell melts away into blue light. The shots, an
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/father-son-bt2.jpg" alt="Goku and Gohan fire together, in BT2"></td>
-    <td width="50%"><img src="assets/gohan-vs-cell/father-son-v5.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"></td>
+    <td width="50%"><img src="assets/gohan-vs-cell/father-son-v6.jpg" alt="Goku and Gohan fire the Father-Son Kamehameha, in this version"></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/gohan-vs-cell/last-push-bt2.jpg" alt="Gohan's last push, in BT2"></td>

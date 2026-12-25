@@ -2898,10 +2898,10 @@ index 0000000..a24fc4a
 +}
 diff --git a/src/battle/bt2_story.c b/src/battle/bt2_story.c
 new file mode 100644
-index 0000000..0ce3714
+index 0000000..c5e29af
 --- /dev/null
 +++ b/src/battle/bt2_story.c
-@@ -0,0 +1,3397 @@
+@@ -0,0 +1,3418 @@
 +/*
 + * Budokai Tenkaichi 2's story in this engine (Ultimate Budokai Tenkaichi; not part of the decompilation).
 + *
@@ -3746,6 +3746,7 @@ index 0000000..0ce3714
 +extern void Bt2Clash_Textures(const u64 *tex);
 +extern int Port_Bt2HasFile(int n);
 +static struct { u32 *file; FlareSet set[4]; } sFlare;
++extern void Bt2Clash_Swell(f32 much, f32 fast, s32 age, f32 front);
 +static void load_flare(void) {
 +    static const u8 kSection[4] = { 4, 17, 18, 32 }; /* the sections with the pictures that are used */
 +    u32 *part;
@@ -4189,7 +4190,7 @@ index 0000000..0ce3714
 +extern void Bt2Clash_Spill(Vec4 *pos, s32 age, f32 r, f32 strong);
 +extern void Bt2Clash_Cover(Vec4 *from, Vec4 *to, s32 age, f32 w);
 +extern void Bt2Clash_Veil(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, f32 along, f32 low, f32 high);
-+extern void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w);
++extern void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w, f32 up);
 +extern void Bt2Clash_Burst(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, s32 behind);
 +extern s32 Bt2Clash_HasFlare(void);
 +extern void Bt2Clash_Flare(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, f32 reach, f32 heart, s32 behind);
@@ -4406,11 +4407,18 @@ index 0000000..0ce3714
 +          float u[3] = { 0.75f, 0.034f, 0.0f };
 +          Port_Bt2Beams(1043, u);
 +          Bt2Clash_Cover(&hand, &end, sAttack[p].age, r * u[0]);
-+          Bt2Clash_Skirt(&hand, &way, d, d * u[1]);
++          { float swell[3] = { 0.32f, 0.1f, 0.85f }; /* its outline: how rough it is, how fast that runs, after how far it is open */
++            Port_Bt2Beams(1251, swell);
++            Bt2Clash_Swell(swell[0], swell[1], sAttack[p].age, swell[2]); }
++          { float up[3] = { 1.15f, 0.0f, 0.0f }; /* the upper half: as much of the lower one */
++            Port_Bt2Beams(1057, up);
++            Bt2Clash_Skirt(&hand, &way, d, d * u[1], 0.0f);
++            Bt2Clash_Skirt(&hand, &way, d, d * u[1], up[0]); }
 +      } }
 +    { /* size for the distance, strength, how far ahead of the palm; of Gohan's and of Cell's */
 +        float v[3] = { 0.39f, 1.0f, 0.5f }, w[3] = { 0.3f, 0.7f, 0.35f }, q[3] = { 0.3f, 0.85f, 0.75f }; /* (before them: Gohan's, Cell's; how large) */
 +        f32 k = p == 0 ? (sCut == 12 || sCut == 7 ? 0.8f : sCut == 9 ? 0.75f : sCut == 15 ? 0.6f : 0.0f) : (sCut == 5 || sCut == 13 ? 1.0f : sCut == 10 ? 0.9f : 0.0f);
++        if (sCut == 7 || sCut == 12) { v[0] = 0.28f; v[1] = 0.4f; } /* its start lies in this light, and Goku stays clear */
 +        Port_Bt2Beams(1038, v);
 +        Port_Bt2Beams(1039, w);
 +        Port_Bt2Beams(1040, q);
@@ -4445,7 +4453,7 @@ index 0000000..0ce3714
 +                Bt2Clash_Veil(&hand, &way, sAttack[p].age, u[0] * d * (since < 6 ? 0.4f + since * 0.1f : 1.0f), u[1], u[2], 0.05f, 1.1f);
 +            }
 +            if (p == 0 && (sCut == 7 || sCut == 12)) { /* (15: Goku's open hand is beside the beam, nothing lies over it) */
-+                float u[3] = { 0.15f, 0.25f, 0.0f }; /* size for the distance; on, low: its middle lies on the beam's, or the beam looks bent; Goku's face stays clear */
++                float u[3] = { 0.11f, 0.3f, 0.0f }; /* (the beam, the hand and Goku's lower hand melt into one light) size for the distance; on, low: its middle lies on the beam's, or the beam looks bent; Goku's face stays clear */
 +                float high[3] = { 1.5f, 2.2f, 0.0f }; /* up over Goku's upper hand: 12, 7 */
 +                Port_Bt2Beams(1042, u);
 +                Port_Bt2Beams(1055, high);
@@ -4459,7 +4467,7 @@ index 0000000..0ce3714
 +                    Bt2Clash_OnScreen(&a, at);
 +                    Bt2Clash_OnScreen(&b, bt);
 +                    {
-+                        float m[3] = { 0.085f, 0.22f, 1.0f }; /* size, lower than the wrist, how much */
++                        float m[3] = { 0.12f, 0.3f, 0.7f }; /* size, lower than the wrist, how much */
 +                        Vec4 under = bt[1] < at[1] ? a : b, off;
 +                        Port_Bt2Beams(1051, m);
 +                        under.y += m[1];
@@ -5795,16 +5803,29 @@ index 0000000..0ce3714
 +}
 +/* Whoever has the lightning of a Super Saiyan 2 or 3 in a fight has it in the scenes too. */
 +extern s32 EftBolt_Ready(void);
++static s32 cell_close(s32 objId) { return sStory.active && sStory.event == 659 && objId >= 0 && objId == extra(1) && (sCut == 5 || sCut == 10 || sCut == 13); }
++f32 Bt2Story_BoltSize(s32 objId) { /* eft_n.c: small ones in Cell's close-ups */
++    float v[3] = { 0.8f, 0.0f, 0.0f };
++    Port_Bt2Beams(1096, v);
++    return cell_close(objId) ? v[0] : 1.0f;
++}
 +s32 Bt2Story_BoltPace(s32 objId) { /* eft_n.c: how many at once * 256 + how rare; 0: as in a fight */
 +    static const u8 kGohan[][3] = { { 6, 2, 8 }, { 7, 2, 6 }, { 10, 3, 6 }, { 16, 3, 4 }, { 17, 1, 16 } }; /* from which shot of the beams on, how many, how rare */
 +    s32 p = objId < 0 ? -1 : objId == extra(0) ? 0 : objId == extra(1) ? 1 : -1, i;
 +    float v[3] = { 2.0f, 12.0f, 0.0f };
 +    if (!sStory.active || sStory.event != 659 || p < 0) { return 0; }
++    if (p == 1 && sCut >= CUT_HIT) { return 1; } /* none in the light that carries him away */
++    if (cell_close(objId)) { /* on time: soon after the cut, then in uneven beats */
++        static const u8 beat[5] = { 5, 23, 36, 60, 74 };
++        s32 since = (sAttack[0].age - sCutAt) % 90;
++        for (i = 0; i < 5; i++) { if (since >= beat[i] && since < beat[i] + 5) { return (i & 1 ? 2 : 3) << 8 | 1; } }
++        return 1; /* none now */
++    }
 +    if (p == 0) { /* Gohan's grows: hardly any as they talk, the most in his last push */
 +        if (sCut < 1) { i = sStory.line < 10 ? sStory.line : 10; v[0] = i < 7 ? 1.0f : 2.0f; v[1] = 36.0f - i * 1.8f; }
 +        for (i = 0; i < (s32)(sizeof(kGohan) / sizeof(kGohan[0])); i++) { if (sCut >= kGohan[i][0]) { v[0] = kGohan[i][1]; v[1] = kGohan[i][2]; } }
 +    } else if (sPower != 0) { v[0] = 3.0f; v[1] = 2.0f; } /* Cell has his from the start, the most as he gathers his strength */
-+    else { v[1] = sCut < 1 ? 5.0f : 3.0f; }
++    else { v[1] = sCut < 1 ? 4.0f : 2.0f; if (sCut >= 1) { v[0] = 3.0f; } }
 +    Port_Bt2Beams(1094 + p, v);
 +    return (s32)v[0] << 8 | (v[1] < 1.0f ? 1 : (s32)v[1]);
 +}
@@ -7322,7 +7343,7 @@ index 9df395a..2f1675c 100644
                      } else {
                          Vec3_Copy(&w->pos, &task->hitPos);
 diff --git a/src/battle/eft_n.c b/src/battle/eft_n.c
-index 88447c3..e070e42 100644
+index 88447c3..cfc1ad2 100644
 --- a/src/battle/eft_n.c
 +++ b/src/battle/eft_n.c
 @@ -1,6 +1,8 @@
@@ -7466,7 +7487,31 @@ index 88447c3..e070e42 100644
          if (!gPool->started || BtlCharApi_IsModelNew(i)) {
              EftAura_UpdateLightning(i);
          }
-@@ -1901,6 +1956,15 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
+@@ -1578,6 +1633,10 @@ void EftBolt_Draw(EftBoltWork *work, EftBolt *bolt, f32 alpha) {
+             pkt->v[3].x = scr[3].x;
+             pkt->v[3].y = scr[3].y;
+             pkt->v[3].z = scr[3].z;
++#ifdef PORT
++            { extern f32 Bt2Story_BoltSize(s32 objId); /* the small ones in Cell's close-ups: over him, inside him they would not be seen */
++              if (Bt2Story_BoltSize(work->objId) < 1.0f) { pkt->v[0].z = pkt->v[1].z = pkt->v[2].z = pkt->v[3].z = 0xFFFFFF; } }
++#endif
+             pkt->v[3].f = 0xFF;
+             pkt->tex0 = work->tex0;
+             /* the fourth term is scr[2].w, not scr[3].z: a typo in the original */
+@@ -1692,7 +1751,12 @@ void EftBolt_UpdateAll(EftBoltWork *work, s32 objId) {
+                 }
+                 if (bolt->flags & 2) {
+                     if (bolt->shown > 0) {
++#ifdef PORT
++                        { extern f32 Bt2Story_BoltSize(s32 objId); /* the small ones in Cell's close-ups stay long enough to be seen */
++                          if (Bt2Story_BoltSize(objId) < 1.0f) { bolt->shown -= 1; } else { bolt->shown = bolt->shown - rand() % 2 - 2; } }
++#else
+                         bolt->shown = bolt->shown - rand() % 2 - 2;
++#endif
+                         if (bolt->shown < 0) {
+                             bolt->shown = 0;
+                         }
+@@ -1901,6 +1965,15 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
              count = 3;
          }
      }
@@ -7482,7 +7527,17 @@ index 88447c3..e070e42 100644
      if (count > 0) {
          spawned = 1;
          side = work->side;
-@@ -2036,3 +2100,1160 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
+@@ -1958,6 +2031,9 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
+         } else {
+             length = BOLTPAIRS[kind].length * work->scale;
+         }
++#ifdef PORT
++        { extern f32 Bt2Story_BoltSize(s32 objId); length *= Bt2Story_BoltSize(objId); }
++#endif
+         a.x = 0.0f;
+         a.y = 1.0f;
+         if (kind < 4) {
+@@ -2036,3 +2112,1197 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
          }
      }
  }
@@ -8064,45 +8119,82 @@ index 88447c3..e070e42 100644
 +    Vu0Cur_Pop();
 +}
 +/* Under that beam: its white goes over into soft blue and into the ground, from below the palm out to the picture's side. w as above. */
-+void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w) {
-+    static const f32 at[10] = { 0.0f, 0.12f, 0.24f, 0.36f, 0.48f, 0.6f, 0.71f, 0.81f, 0.9f, 1.0f };
-+    float v[3] = { 0.28f, 0.21f, 1.0f }; /* how far down at the hand, at the side, for the distance; how much */
-+    Vec4 was[10], now[10], c0[10], c1[10], *eye = V(&gBtlCamView->pos);
-+    f32 left = 1.0f;
-+    s32 i, k;
++/* A beam's outline as the film paints it: torn, in tips that are swept back from the hand and run away from it. x: how far along, as
++   it is seen, in 0.35 of the distance; key: the white and the blue around it, above and below, are torn differently */
++static f32 sSwell[4]; /* how rough, how fast, the time, after how far it is open */
++void Bt2Clash_Swell(f32 much, f32 fast, s32 age, f32 front) { sSwell[0] = much; sSwell[1] = fast; sSwell[2] = age; sSwell[3] = front; }
++static f32 clash_tip(f32 q, f32 len, s32 key) { /* it grows slowly and ends at once: a tip that points away from the hand */
++    f32 f = q / len + 4000.0f, h;
++    s32 i = (s32)f;
++    f -= i;
++    h = 0.25f + 0.75f * clash_some(i, key);
++    f = f < 0.74f ? f / 0.74f : (1.0f - f) / 0.26f;
++    return h * f * f * (3.0f - 2.0f * f); /* (no corner) */
++}
++static f32 clash_torn(f32 x, s32 key) { /* around 1 */
++    f32 q = x - sSwell[1] * sSwell[2] * (1.0f + 0.1f * (key & 1)), near = x < 0.0f ? 0.0f : x < 0.9f ? x / 0.9f : 1.0f;
++    q += 0.3f * clash_sin(q * 1.1f + key * 2.0f) + 0.12f * clash_sin(q * 2.7f + key); /* no two are as long */
++    return 1.0f + sSwell[0] * near * (0.9f * clash_tip(q, 1.13f, key) + 0.65f * clash_tip(q + 0.31f, 0.71f, key + 50) + 0.35f * clash_tip(q + 0.17f, 0.43f, key + 90) - 0.7f + 0.25f * clash_sin(q * 1.7f + key));
++}
++void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w, f32 up) { /* up: 0: the lower half; else the upper one, so much of it */
++    enum { ROWS = 110, LAYERS = 3, COLS = 5 };
++    /* from the outside in: deep blue, light blue, the white body; each is torn on its own and ends in nothing */
++    static const Vec4 paint[LAYERS] = { { 25.0f, 95.0f, 245.0f, 84.0f }, { 95.0f, 185.0f, 255.0f, 108.0f }, { 255.0f, 255.0f, 255.0f, 127.0f } };
++    static const f32 size[LAYERS] = { 1.0f, 0.88f, 0.76f }, part[COLS] = { 0.0f, 0.6f, 0.8f, 0.92f, 1.0f }, seen[COLS] = { 1.0f, 1.0f, 0.82f, 0.4f, 0.0f };
++    float v[3] = { 0.22f, 0.15f, 1.0f }; /* as it is seen: how far down at the hand, how much more where it is open; how strong */
++    float sweep[3] = { 2.2f, 0.75f, 0.0f }; /* how far its tips are drawn out along it; from where on */
++    float rim[3] = { 1.0f, 1.0f, 0.14f }; /* how large the white is; how large the blue is; how long its corner at the palm is */
++    Vec4 was[COLS], now[COLS], c0[COLS], c1[COLS], out, back, *eye = V(&gBtlCamView->pos);
++    f32 along, across, most;
++    s32 i, k, j;
 +    Port_Bt2Beams(1056, v);
++    Port_Bt2Beams(1252, rim);
++    Port_Bt2Beams(1253, sweep);
++    if (up > 0.0f) { v[0] = 0.15f; v[1] = 0.2f; Port_Bt2Beams(1058, v); v[0] *= up; v[1] *= up; } /* (a face is above the hand) */
++    Vec4_Sub(&out, from, eye);
++    out.w = 0.0f;
++    along = Vec3_Dot(&out, way) / d;
++    across = 1.0f - along * along;
++    across = across > 0.01f ? sqrtf(across) : 0.1f;
++    back.x = (way->x - out.x / d * along) / across; back.y = (way->y - out.y / d * along) / across; back.z = (way->z - out.z / d * along) / across; /* along it, in the plane of the picture */
++    most = 1.0f + 0.96f * along; /* up to there it is seen, and up to 1.4 there is a picture */
++    most = most > 0.05f ? 0.96f * across / most : 9.0f;
++    if (most > 1.4f) { most = 1.4f; }
 +    Vu0Cur_Push();
 +    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
 +    clash_sort(from, 1.1f);
 +    sClashFront = 1;
-+    for (i = 0; i <= 40; i++) {
-+        f32 s = d * (1.0f - left), t = i / 24.0f, near, reach, fade = i > 36 ? (40 - i) * 0.25f : 1.0f, open = s / (d * 0.09f);
-+        Vec4 p, out, side;
-+        left *= 0.92269f; /* (0.04 at the end) */
++    for (j = 0; j < LAYERS; j++)
++    for (i = 0; i <= ROWS; i++) {
++        f32 at = most * i / ROWS, s = at * d / (across - at * along), deep = d + s * along, reach, edge, fade = i > ROWS - 6 ? (ROWS - i) / 6.0f : 1.0f, open = s / (d * 0.09f);
++        s32 key = (up > 0.0f ? 11 : 12) + 20 * j;
++        Vec4 p, side;
 +        if (open > 1.0f) { open = 1.0f; }
-+        if (t > 1.0f) { t = 1.0f; }
 +        fade *= v[2] * (0.55f + 0.45f * open * open * (3.0f - 2.0f * open));
 +        if (i == 0) { fade = 0.0f; }
 +        p.x = from->x + way->x * s; p.y = from->y + way->y * s; p.z = from->z + way->z * s; p.w = 1.0f;
 +        Vec4_Sub(&out, &p, eye);
 +        out.w = 0.0f;
-+        near = Vec3_Length(&out);
 +        Vec3_Cross(&side, way, &out);
 +        Vec3_Normalize(&side, &side);
-+        if (side.y < 0.0f) { side.x = -side.x; side.y = -side.y; side.z = -side.z; }
-+        reach = w + near * (v[0] + (v[1] - v[0]) * t);
-+        for (k = 0; k < 10; k++) {
-+            f32 z = at[k] * reach, e = (z - w * 0.8f) / (reach - w * 0.8f), a;
-+            if (e < 0.0f) { e = 0.0f; }
-+            a = 1.0f - e * e * (3.0f - 2.0f * e);
-+            now[k].x = p.x + side.x * z; now[k].y = p.y + side.y * z; now[k].z = p.z + side.z * z; now[k].w = 1.0f;
-+            c1[k].x = 255.0f - 120.0f * e * e; c1[k].y = 255.0f - 60.0f * e * e; c1[k].z = 255.0f; c1[k].w = 127.0f * a * (0.6f + 0.4f * a) * fade;
++        if ((side.y < 0.0f) != (up > 0.0f)) { side.x = -side.x; side.y = -side.y; side.z = -side.z; }
++        { f32 q = at / sSwell[3], o = q < 1.0f ? 1.0f - q : 0.0f; /* it opens little by little, and less and less */
++          reach = deep * (w / d + v[0] + v[1] * (1.0f - o * sqrtf(o) + (q > 1.0f ? 0.15f * (q - 1.0f) : 0.0f)));
++          if (at < rim[2]) { o = 1.0f - at / rim[2]; reach *= sqrtf(1.0f - o * o * 0.9f); } } /* thick from the palm on, only its corner is round */
++        edge = reach * size[j] * (j == 2 ? rim[0] : rim[1]) * clash_torn(at / 0.35f, key);
++        if (j < 2 && at < 0.3f) { fade *= 0.2f + 2.67f * at; } /* (it comes out of the light at the palm) */
++        for (k = 0; k < COLS; k++) {
++            f32 z = edge * part[k], b = z - reach * size[j] * sweep[1]; /* (one measure for all of a layer, or it folds over itself) */
++            b = b > 0.0f ? b * sweep[0] : 0.0f;
++            now[k].x = p.x + side.x * z + back.x * b; now[k].y = p.y + side.y * z + back.y * b; now[k].z = p.z + side.z * z + back.z * b; now[k].w = 1.0f;
++            c1[k] = paint[j];
++            c1[k].w *= fade * seen[k];
 +        }
-+        for (k = 0; i > 0 && k < 9; k++) {
++        for (k = 0; i > 0 && k < COLS - 1; k++) {
 +            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
 +            clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0);
 +        }
-+        for (k = 0; k < 10; k++) { was[k] = now[k]; c0[k] = c1[k]; }
++        for (k = 0; k < COLS; k++) { was[k] = now[k]; c0[k] = c1[k]; }
 +    }
 +    sClashFront = 0;
 +    sClashSort = 1.0f;
@@ -8396,7 +8488,7 @@ index 88447c3..e070e42 100644
 +        } else if (kind == 1) {
 +            len = r * (2.2f + 4.2f * some * some) * along * long_ * (0.85f + 0.3f * u) * (0.55f + 0.45f * low);
 +            half = r * (0.1f + 0.24f * thin * thin);
-+            a.w = (64.0f + 52.0f * warm) * up * strong * how[1] * (0.4f + 0.6f * low);
++            a.w = (64.0f + 52.0f * warm) * up * strong * how[1] * (0.4f + 0.6f * low) * (all ? 0.35f : 1.0f); /* (all: the beam leads there, not its rays) */
 +            clash_ray(FL_TAPER, &o, &x, &y, g, 0.0f, len, half, 0.97f, 0.03f, &a);
 +        } else { /* these fly */
 +            from = r * (1.0f + 0.7f * some + (1.5f + 1.3f * thin) * u) * long_ * (0.55f + 0.45f * low);

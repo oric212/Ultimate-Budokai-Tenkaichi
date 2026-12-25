@@ -281,7 +281,7 @@ the anime than BT2's (asked for 2026-12-23 to 25). Side-by-side pictures are in 
 
 | | BT2 | This version |
 | --- | --- | --- |
-| Beams | Mostly white, with thin blue trails | BT3's own attacks: Cell fires the Solar Kamehameha, Gohan the Father-Son Kamehameha. Wide and blue all the way, with BT2's own messy, cross-shaped flare at the palms |
+| Beams | Mostly white, with thin blue trails | BT3's own attacks: Cell fires the Solar Kamehameha, Gohan the Father-Son Kamehameha. Wide and blue all the way, with BT2's own messy, cross-shaped flare at the palms. In the shots with Goku and Gohan together its edge is torn: white, light blue and deep blue tips drawn out the way it is fired |
 | Goku and Gohan's shots | The first begins in white light, and a burst hides most of both | The same white beginning. A wide beam leaves to the left and fades softly into the ground below. As in BT2, the two are behind the light: its glow and rays fall over them. Goku's face stays readable and his hands are lost in the light, except in the "NOW!" shot, where nothing lies over them. That one begins with a short white flash, as in BT2, and its beam is as wide as in the others |
 | Where they meet | A white burst and a turning disc of light | A dome of light in the beams' own colors, from white over cyan to deep blue, with ragged light behind it, long blue arcs around it and now and then a thin bolt of lightning. The beams run into it without a seam |
 | Sky | Orange, as before the struggle | Darker, with the beams' light on the ground and the fighters |
@@ -318,6 +318,8 @@ The scene's logic is in `bt2_story.c`, the light in `eft_n.c`.
 | Beam near Gohan | `Bt2Story_LightAt` | Makes the light weaker around him. The light of his charge also comes up here, over 20 frames |
 | Sky and light | `Bt2Story_BackLight`, `Bt2Story_ObjLight` | Tint the backdrop in many small steps, so that no border shows on the ground, and light the fighters |
 | Flare at the palms | `load_flare`, `Bt2Clash_Flare` | Drawn with six pictures out of BT2's own file for these beams (2143, command 4007, copied by `tools/story.py`): fans, shafts, needles, two crosses and a star, at uneven angles that change. Cell's lies mostly behind him, Goku and Gohan's before them. Without the file the older streaks are drawn |
+| Torn edge of the beam | `Bt2Clash_Skirt`, `Bt2Clash_Swell` | Only in the shots with Goku and Gohan together, once for the lower and once for the upper half. The beam leaves the palm thick and opens a little. Three layers lie over each other (deep blue, light blue, white), each torn on its own (`clash_torn`), with tips drawn out along the beam. All of a layer is drawn out by one measure, or it folds over itself and shows flat patches |
+| Lightning in Cell's close-ups | `Bt2Story_BoltPace`, `Bt2Story_BoltSize` | This game's own bolts, smaller, at set times after the cut and drawn over him. Inside his body they would not be seen. None while the last beam carries him away |
 | Soft light at the palms | `Bt2Clash_Burst`, `Bt2Clash_Veil` | The soft white lies in front of what they hold into the beam. Behind Goku and Gohan there is little of it, or it looks like a halo around their heads |
 | Light on the fighters | `body_light`, `Bt2Clash_BodyLight` | Added before the outlines are drawn, where each fighter's number is still in the picture's alpha: only there the sky and the ground can be left out of it. It is centred where the hand is seen, at the fighter's own distance, and worked out in the picture it is drawn in: a shot's first picture was dark without it |
 | Cell's ball | `Bt2Clash_Core` | The white-hot middle |
@@ -339,7 +341,7 @@ The scene's logic is in `bt2_story.c`, the light in `eft_n.c`.
 
 Cell charges up at the start of the scene. Gohan does when he gathers his Kamehameha.
 
-Tried and dropped, at the user's request: a beam with wavy edges, light of its own on Goku's upper hand, and Cell crumbling to pieces at the end.
+Tried and dropped, at the user's request: a beam with wavy edges, thick straight rays from the palms, strokes and strands wound around the beam, a blue skin over it, a smooth round front, light of its own on Goku's upper hand, and Cell crumbling to pieces at the end.
 
 ### Sounds
 
