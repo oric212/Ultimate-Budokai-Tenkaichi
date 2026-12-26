@@ -19,6 +19,10 @@ Budokai Tenkaichi 3 has the best fighting of the series. Budokai Tenkaichi 2 has
 together: you play BT2's story and its tower with BT3's combat, in one program that runs directly on Windows, without an
 emulator.
 
+> **This is a mod of [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), and it would not be possible without it.** [z3xox](https://github.com/z3xox) and
+> contributors decompiled Budokai Tenkaichi 3 and brought it to PC. The whole game runs on their work. We add BT2's story, tower and
+> music. [Full credits](#credits)
+
 **Setup is easy:** [download the `.zip`](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases/latest), drop your two disc
 images on the setup window, and press **Install**, then **Play**. It takes a minute or two, and there is nothing else to install.
 [Step by step](#installation)
@@ -50,7 +54,9 @@ images on the setup window, and press **Install**, then **Play**. It takes a min
 
 **On PC**
 
-- A setup window that takes both discs, with nothing else to install
+Most of this comes from Tenkaichi3Decomp, as does online play.
+
+- Its setup window, extended to take both discs, with nothing else to install
 - Widescreen, high resolutions and smooth motion at 60 fps
 - HD texture packs made for BT3 in PCSX2
 - Controller support and almost no loading
@@ -207,7 +213,7 @@ Please report problems with this version here, not to the BT3 port.
 
 ### How it works
 
-1. **The base** is the BT3 PC port. It runs BT3's own game code on Windows.
+1. **The base** is [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp). It runs BT3's own game code on Windows.
 2. **Our changes** teach it to play BT2's chapters: who fights, what happens in each scene, who speaks and when.
 3. **Your discs** supply the models, music, voices and text. The setup puts them in the game's folder on your computer.
 
@@ -239,14 +245,25 @@ The script has a Linux path too, but it has not been tried.
 
 ### Credits
 
-- **[Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp)** by [z3xox](https://github.com/z3xox) and contributors made
-  the BT3 port, which is this project's engine. Its licences and notices stay in place.
+**The foundation: Budokai Tenkaichi 3 on PC**
+
+- **[BT3-Decompiled](https://github.com/z3xox/BT3-Decompiled)** by [z3xox](https://github.com/z3xox): the decompilation that turned BT3 back into readable code.
+- **[Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp)** by [z3xox](https://github.com/z3xox) and [contributors](https://github.com/z3xox/Tenkaichi3Decomp/graphs/contributors): the PC port built on it. The
+  program, its graphics, sound, controls, widescreen, smooth motion, texture packs, mods, online play and setup window are their
+  work. Our version is a changed copy of release 0.1.39.6.
+
+Without them this project would not exist. If you enjoy it, please visit their project too. They are not involved in this mod, so
+please report its problems here and not to them.
+
+**Budokai Tenkaichi 2**
+
 - **[BT2-Recomp](https://github.com/oric212/BT2-Recomp)** by oric212 is our own PC version of BT2, where this project started. It
   showed us how BT2's story, scenes and menus work, and we still compare this version against it.
 
 ### Licence
 
-The code here is under the GNU Affero General Public License v3.0, like the port it changes; see [LICENSE](LICENSE). The
+The code here is under the GNU Affero General Public License v3.0, like Tenkaichi3Decomp's own code; see [LICENSE](LICENSE). Its
+licences and notices, also for the libraries it uses, are in the download's `licenses` folder. The
 licence does not cover the games or anything read from your discs.
 
 This is an unofficial project, not affiliated with or endorsed by Spike or Bandai Namco.
