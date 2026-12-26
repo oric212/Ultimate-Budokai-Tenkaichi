@@ -29,7 +29,7 @@ WINDOWS = os.name == "nt"
 TARGET = "win64" if WINDOWS else "clang64"
 EXE = ".exe" if WINDOWS else ""
 NAME = "Ultimate-Budokai-Tenkaichi"
-SETUP = f"Ultimate Budokai Tenkaichi Setup{EXE}"  # engine/port/src/plat_mem.c starts it by this name
+SETUP = f"{NAME}-Setup{EXE}"  # engine/port/src/plat_mem.c starts it by this name
 BUILD = """set -e
 export BT3_SKELETON=1
 python3 port/tools/undefined.py > port/build/compile.txt 2>&1 || { tail -5 port/build/compile.txt; exit 1; }

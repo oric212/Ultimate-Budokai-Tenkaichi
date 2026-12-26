@@ -130,7 +130,7 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
 
 1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
    normal folder, such as Documents or Games (not "Program Files").
-2. **Start `Ultimate Budokai Tenkaichi Setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
+2. **Start `Ultimate-Budokai-Tenkaichi-Setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
 3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
 
 **Not available in RecompLauncher:** this project is a mod of another decompilation project, the
@@ -139,7 +139,7 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
 ### Update to a newer version
 
 Close the game and unpack the new version over your folder. Saves, settings and game files stay. If the setup opens or the notes of
-the version say so, start `Ultimate Budokai Tenkaichi Setup.exe`, choose your BT2 disc image again and press **Install**.
+the version say so, start `Ultimate-Budokai-Tenkaichi-Setup.exe`, choose your BT2 disc image again and press **Install**.
 
 ### Build it yourself
 

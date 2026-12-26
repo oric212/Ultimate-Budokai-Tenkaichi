@@ -291,7 +291,7 @@ index ca7f7e8..c078a6d 100644
  
  #endif
 diff --git a/port/setup/setup.cpp b/port/setup/setup.cpp
-index ecacbf5..c20a2c7 100644
+index ecacbf5..525fe1d 100644
 --- a/port/setup/setup.cpp
 +++ b/port/setup/setup.cpp
 @@ -11,6 +11,7 @@
@@ -309,7 +309,7 @@ index ecacbf5..c20a2c7 100644
 -#define GAME "Tenkaichi3Decomp" /* the program this sets up: GAME, GAME.dat; this program is GAME-setup */
 +#define TITLE "Ultimate Budokai Tenkaichi"
 +#define GAME "Tenkaichi3Decomp" /* the program this sets up: GAME, GAME.dat */
-+#define SETUP "Ultimate Budokai Tenkaichi Setup" /* this program, as build.py names it in the download */
++#define SETUP "Ultimate-Budokai-Tenkaichi-Setup" /* this program, as build.py names it in the download */
  
  // The screen reader, as in the game: through Prism when prism.dll is beside this program (port/src/gs/a11y.c, with
  // its settings in bt3_settings.txt when there is one: a11y=0 turns it off). ui_a11y.cpp says the focused control;

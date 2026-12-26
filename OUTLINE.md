@@ -460,7 +460,7 @@ Python that runs them, so players install nothing else.
 
 | Topic | How it works |
 | --- | --- |
-| **Setup** | `Ultimate Budokai Tenkaichi Setup.exe` checks both discs, unpacks BT3, converts BT2, and ends with a test fight. Finished steps are not done again. `--install <BT3 .iso> <BT2 .iso>` runs it without the window |
+| **Setup** | `Ultimate-Budokai-Tenkaichi-Setup.exe` checks both discs, unpacks BT3, converts BT2, and ends with a test fight. Finished steps are not done again. `--install <BT3 .iso> <BT2 .iso>` runs it without the window |
 | **Started too early** | The game opens the setup when its data is missing |
 | **New versions** | Unpacked over the old folder. `gamedata/.bt2` holds a checksum of the converters: when they change, the setup makes BT2's part again and needs the BT2 disc |
 | **Making a release** | A tag `v*` makes GitHub build the `.zip` into a draft release (`.github/workflows/release.yml`). Install and test that file, then publish it |

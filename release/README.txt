@@ -3,7 +3,7 @@ Ultimate Budokai Tenkaichi (Windows, 64-bit)
 Budokai Tenkaichi 3 as a PC game, with the story of Budokai Tenkaichi 2 in it.
 
 1. Unpack this whole folder to a normal place, such as Documents or Games (not "Program Files").
-2. Start  Ultimate Budokai Tenkaichi Setup.exe
+2. Start  Ultimate-Budokai-Tenkaichi-Setup.exe
 3. Choose your own disc images (.iso files), or drop them on the window:
      Budokai Tenkaichi 3, USA (SLUS-21678)
      Budokai Tenkaichi 2, USA (SLUS-21441)
