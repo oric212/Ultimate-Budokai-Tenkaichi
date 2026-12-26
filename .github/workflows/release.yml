@@ -1,11 +1,16 @@
 # Builds the download for players on GitHub's machines, without any disc or game file.
 #   a tag v*                    a draft release with the .zip attached; it is public only once somebody publishes it
+#                               (a release that is already there is left alone)
 #   the "Run workflow" button   the same .zip, only as a file of the run
 name: release
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version in the file's name
+        default: test
 permissions:
   contents: read
 jobs:
@@ -27,7 +32,7 @@ jobs:
     permissions:
       contents: write # the draft release
     env:
-      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'test' }}
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,4 +51,7 @@ jobs:
       - if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:VERSION (Get-Item dist/Ultimate-Budokai-Tenkaichi-*.zip).FullName --draft --title $env:VERSION --notes "See the README for how to start."
+        run: |
+          gh release view $env:VERSION 2>$null
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create $env:VERSION (Get-Item dist/Ultimate-Budokai-Tenkaichi-*.zip).FullName --draft --title $env:VERSION --notes "See the README for how to start."

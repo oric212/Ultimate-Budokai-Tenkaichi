@@ -19,7 +19,7 @@
     }
   ],
   "prepare": {
-    "program": ["Tenkaichi3Decomp-setup.exe"],
+    "program": ["Ultimate Budokai Tenkaichi Setup.exe"],
     "args": ["--install", "{input:disc1}", "{input:disc2}"],
     "label": "Both games' files from your discs",
     "done": ["{install}/gamedata/.installed", "{install}/gamedata/.bt2"]

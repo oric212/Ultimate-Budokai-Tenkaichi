@@ -16,23 +16,29 @@ This file holds the decisions, how things work, and what is left. How to build a
 5. [Voices, mouths and subtitles](#voices-mouths-and-subtitles)
 6. [The eight voiced events](#the-eight-voiced-events)
 7. [Gohan vs Cell](#gohan-vs-cell)
-8. [Menus and saves](#menus-and-saves)
-9. [BT2's tower](#bt2s-tower)
+8. [Smooth motion in scenes](#smooth-motion-in-scenes)
+9. [Menus and saves](#menus-and-saves)
+10. [BT2's tower](#bt2s-tower)
 
 **Reference**
 
-10. [What the discs hold](#what-the-discs-hold)
-11. [Changes to the port](#changes-to-the-port)
-12. [Testing](#testing)
-13. [Risks](#risks)
+11. [What the discs hold](#what-the-discs-hold)
+12. [Changes to the port](#changes-to-the-port)
+13. [The download](#the-download)
+14. [Testing](#testing)
+15. [Risks](#risks)
 
 ## Status
 
+**Version 1.0** was released on 2026-12-26.
+
 | Part | State |
 | --- | --- |
-| BT3 port, built from the user's disc | Done |
+| BT3 port, with its data from the user's disc | Done |
+| The download and its setup window for both discs | Done |
 | BT2's 36 songs | Done |
-| BT2's 200 story chapters | Done. An automatic test has won and lost all of them |
+| BT2's 200 story chapters | Done. [Tested in 1.0](#what-was-tested-in-10) from the opening scene to the result screen |
+| BT2's own places in its scenes | Done, 22 maps |
 | BT2's eight voiced events | Done, compared with the running BT2 |
 | BT2's story menu and tower | Done |
 | Fast loading | Done |
@@ -41,10 +47,10 @@ This file holds the decisions, how things work, and what is left. How to build a
 
 **Still to do**
 
-- Play the story's fights by hand.
+- Play the story's fights by hand, and try the download on other computers.
 - Add BT2's 41 optional town fights.
 - Give BT2's opponents their Z-items.
-- Carry out commands 4005, 4006 and 4008 of BT2's scenes.
+- See whether any scene misses commands 4005, 4006 and 4008, which load a picture, a window's and a sprite's textures. They are skipped.
 - Check smooth motion and HD textures with the rest of BT2's content.
 - See whether BT2 has other modes worth adding.
 
@@ -62,7 +68,8 @@ These are the user's decisions.
 | Main menu | BT3's, with one entry each for BT2's story and BT2's tower |
 | Fighters in both games | BT3's version and costumes |
 | Stages in both games | BT3's version in fights, BT2's own in its scenes |
-| Release | A `.zip` with the compiled program and no game files; the setup takes those from both discs |
+| Release | A `.zip` with the compiled program and no game files; the setup takes those from both discs. Not signed |
+| RecompLauncher | Not submitted there, because this is a mod of another decompilation project |
 
 **The stories**
 
@@ -83,6 +90,7 @@ These are the user's decisions.
 | Piece | What it does |
 | --- | --- |
 | [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp) | The base: the BT3 port by z3xox and contributors. We only extend it, and its credits and licences stay |
+| The setup window (`port/setup`) | The port's own, with a second disc. It unpacks BT3, then runs the converter on BT2 |
 | The converter (`tools/`) | Turns the user's BT2 disc into files the port can load, without the map's commands |
 | The story module (`bt2_story.c`) | Runs BT2's scene files with BT3's fighters, camera, text and fades |
 | [BT2-Recomp](https://github.com/oric212/BT2-Recomp) | The reference for how BT2 behaves. It is not linked in |
@@ -223,7 +231,7 @@ The module draws the dust of the Spirit Bomb (661) and the smoke of Krillin's en
 
 - Some models have a glance where others have shut eyes, so they never blink. `tools/eyes.py` makes small glances for them.
 - A subtitle follows its voice's position, so the two stay together when the game runs slower.
-- No in-between picture is made across a camera cut or a very fast camera turn.
+- No in-between picture is made across a camera cut or a very fast camera turn. See [Smooth motion in scenes](#smooth-motion-in-scenes).
 - The light of these events is not moved in the in-between pictures (`Port_Bt2Light`), or slices of the beams go missing.
 
 ## Gohan vs Cell
@@ -427,12 +435,6 @@ whose data is almost all new.
 They are in `patches/`, on top of release 0.1.39.6 of Tenkaichi3Decomp (commit 48d66c1). `build.py` fetches that version, applies them
 and builds the game. Our builds count as development builds, so the port never offers to replace them with its own release.
 
-**The download** (`python build.py --release <version>`, into `dist/`): the program, the port's setup window with a second disc
-(`patches/0003-setup.patch`), the converters of `tools/` and a small Python to run them. `gamedata/.bt2` holds a checksum of the
-converters: when they change, the setup makes BT2's part again. `.github/workflows/release.yml` builds the same `.zip` on GitHub and, for
-a tag `v*`, puts it into a draft release. `release/recomplauncher.json` lets RecompLauncher run the setup by itself. The game does not
-update itself: that needs a signing key of our own.
-
 ### `0001-music-distortion.patch`
 
 The port added the music's left and right channels at full level and cut off what went over the limit. It now mixes at half level and
@@ -447,7 +449,44 @@ The story module, BT2's story menu and the tower. It also fixes a crash: the sub
 frame, which took up to 9 GB of graphics memory in one chapter. It shares a memory page with palettes that keep changing, and that
 part of the page no longer counts.
 
+### `0003-setup.patch`
+
+The port's setup window with a field for each disc, BT2's step, and our own repository as the address for updates.
+
+## The download
+
+`python build.py --release <version>` puts it into `dist/`. It holds the program, the setup, the converters of `tools/` and a small
+Python that runs them, so players install nothing else.
+
+| Topic | How it works |
+| --- | --- |
+| **Setup** | `Ultimate Budokai Tenkaichi Setup.exe` checks both discs, unpacks BT3, converts BT2, and ends with a test fight. Finished steps are not done again. `--install <BT3 .iso> <BT2 .iso>` runs it without the window |
+| **Started too early** | The game opens the setup when its data is missing |
+| **New versions** | Unpacked over the old folder. `gamedata/.bt2` holds a checksum of the converters: when they change, the setup makes BT2's part again and needs the BT2 disc |
+| **Making a release** | A tag `v*` makes GitHub build the `.zip` into a draft release (`.github/workflows/release.yml`). Install and test that file, then publish it |
+| **Updating by itself** | Off. It needs a signing key of our own |
+| **RecompLauncher** | `release/recomplauncher.json` is still packed, but unused |
+
+**Trap:** the local build keeps compiled pieces of source files that were deleted (`engine/port/build_release`) and links them in. GitHub
+builds from a clean copy, so test its file and not only the local one.
+
 ## Testing
+
+### What was tested in 1.0
+
+On the published `.zip`, on one computer:
+
+| What | Result |
+| --- | --- |
+| Setup from both discs | Works. BT2's converted files are the same as those made with a normal Python |
+| All 200 chapters | Each reaches its result screen, without a crash. A test switch won the fights and the lines were sped up |
+| BT3's versus | Full fights from its menus, won and lost |
+| BT3's Dragon History | The first battle, lost. A won one is not tested |
+
+Checked only on a local build of the same source: lost chapters, starting from the story menu, the tower, and the eight voiced events
+at full length.
+
+### Switches
 
 Environment variables for tests:
 

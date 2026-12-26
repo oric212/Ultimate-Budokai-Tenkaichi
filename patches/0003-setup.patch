@@ -310,7 +310,7 @@ index ca7f7e8..c078a6d 100644
  
  #endif
 diff --git a/port/setup/setup.cpp b/port/setup/setup.cpp
-index ecacbf5..ec4079c 100644
+index ecacbf5..3029754 100644
 --- a/port/setup/setup.cpp
 +++ b/port/setup/setup.cpp
 @@ -11,6 +11,7 @@
@@ -321,15 +321,18 @@ index ecacbf5..ec4079c 100644
  #include <mutex>
  #include <string>
  #include <vector>
-@@ -24,6 +25,7 @@
+@@ -24,7 +25,9 @@
  #include "native.h"
  #include "ui.h" // UiA11y_*: the focused control said to the screen reader (port/src/gs/ui_a11y.cpp)
  
+-#define GAME "Tenkaichi3Decomp" /* the program this sets up: GAME, GAME.dat; this program is GAME-setup */
 +#define TITLE "Ultimate Budokai Tenkaichi"
- #define GAME "Tenkaichi3Decomp" /* the program this sets up: GAME, GAME.dat; this program is GAME-setup */
++#define GAME "Tenkaichi3Decomp" /* the program this sets up: GAME, GAME.dat */
++#define SETUP "Ultimate Budokai Tenkaichi Setup" /* this program, as build.py names it in the download */
  
  // The screen reader, as in the game: through Prism when prism.dll is beside this program (port/src/gs/a11y.c, with
-@@ -48,9 +50,10 @@ struct Missing { std::string name, why, pkg; };
+ // its settings in bt3_settings.txt when there is one: a11y=0 turns it off). ui_a11y.cpp says the focused control;
+@@ -48,9 +51,10 @@ struct Missing { std::string name, why, pkg; };
  // The steps of the two ways to install: from a source checkout (install.py does the work and needs build tools) and
  // in a release folder (Tenkaichi3Decomp and Tenkaichi3Decomp.dat next to this program: native.cpp unpacks the disc itself).
  static const char *kSourceSteps[] = {"Requirements", "Disc image", "Game data", "Executable data", "Build", "Self-test"};
@@ -341,7 +344,7 @@ index ecacbf5..ec4079c 100644
      {"Requirements", "Compilers and tools on this computer"}, {"Disc image", "Your disc image is read and checked"},
      {"Game data", "Models, sounds and text are unpacked"}, {"Executable data", "The data tables of the game's programs"},
      {"Build", "The port is compiled (a few minutes)"}, {"Self-test", "The game's demo fight, without a window"}};
-@@ -74,12 +77,13 @@ static SDL_GLContext sGl;
+@@ -74,12 +78,13 @@ static SDL_GLContext sGl;
  static bool sUseGl;
  static Page sPage = PAGE_PICK;
  static char sIso[1024];
@@ -356,7 +359,7 @@ index ecacbf5..ec4079c 100644
  static std::string sRoot, sError, sLauncher, sLine;
  static std::vector<StepRow> sRows;
  static std::vector<Missing> sMissing;
-@@ -195,7 +199,7 @@ static void start_install() {
+@@ -195,7 +200,7 @@ static void start_install() {
          sLauncher.clear();
          sRunStart = SDL_GetTicks();
          sNative = true;
@@ -365,7 +368,7 @@ index ecacbf5..ec4079c 100644
          sPage = PAGE_RUN;
          return;
      }
-@@ -389,11 +393,21 @@ static void SDLCALL dialog_done(void *userdata, const char *const *files, int fi
+@@ -389,11 +394,21 @@ static void SDLCALL dialog_done(void *userdata, const char *const *files, int fi
      std::lock_guard<std::mutex> lock(sDialogLock);
      if (files != NULL && files[0] != NULL) {
          sDialogResult = files[0];
@@ -388,7 +391,7 @@ index ecacbf5..ec4079c 100644
  static void heading(const char *title, const char *sub) {
      page_words(std::string(title) + ".");
      page_words(sub);
-@@ -452,34 +466,48 @@ static bool eu_field() {
+@@ -452,34 +467,48 @@ static bool eu_field() {
      return true;
  }
  
@@ -455,7 +458,7 @@ index ecacbf5..ec4079c 100644
          ImGui::TextColored(kDim, "%s", need);
          page_words(need);
      }
-@@ -489,7 +517,7 @@ static void page_pick() {
+@@ -489,7 +518,7 @@ static void page_pick() {
          sQuit = true;
      }
      ImGui::SameLine();
@@ -464,7 +467,7 @@ index ecacbf5..ec4079c 100644
          sEuOnly = false;
          start_install();
      }
-@@ -831,21 +859,43 @@ int main(int argc, char **argv) {
+@@ -831,21 +860,43 @@ int main(int argc, char **argv) {
      }
  #endif
      if (argc > 2 && strcmp(argv[1], "--install") == 0) {
@@ -480,7 +483,8 @@ index ecacbf5..ec4079c 100644
          SDL_Init(0);
          sRoot = find_root();
          if (!sRelease) {
-             fprintf(stderr, GAME "-setup --install works in a release folder (" GAME " and " GAME ".dat next to it).\nIn a source checkout: python3 install.py --iso <file>\n");
+-            fprintf(stderr, GAME "-setup --install works in a release folder (" GAME " and " GAME ".dat next to it).\nIn a source checkout: python3 install.py --iso <file>\n");
++            fprintf(stderr, SETUP " --install works in a release folder (" GAME " and " GAME ".dat next to it).\nIn a source checkout: python3 install.py --iso <file>\n");
              return 2;
          }
 -        Native_Start(sRoot, argv[2], argc > 3 ? argv[3] : "");
@@ -514,7 +518,16 @@ index ecacbf5..ec4079c 100644
                  fflush(stdout);
                  ok = ok || line.rfind("@done", 0) == 0;
              }
-@@ -864,7 +914,7 @@ int main(int argc, char **argv) {
+@@ -855,7 +906,7 @@ int main(int argc, char **argv) {
+         return ok ? 0 : 1;
+     }
+     if (!SDL_Init(SDL_INIT_VIDEO)) {
+-        fprintf(stderr, GAME "-setup: %s\n", SDL_GetError());
++        fprintf(stderr, SETUP ": %s\n", SDL_GetError());
+         return 1;
+     }
+     const char *glsl = "#version 330";
+@@ -864,7 +915,7 @@ int main(int argc, char **argv) {
          bool wantGl = api != NULL && (strcmp(api, "gl") == 0 || strcmp(api, "opengl") == 0);
          std::string why;
          if (!wantGl) {
@@ -523,7 +536,7 @@ index ecacbf5..ec4079c 100644
              sDevice = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, false, NULL);
              if (sWindow == NULL || sDevice == NULL || !SDL_ClaimWindowForGPUDevice(sDevice, sWindow)) {
                  why = SDL_GetError();
-@@ -895,7 +945,7 @@ int main(int argc, char **argv) {
+@@ -895,7 +946,7 @@ int main(int argc, char **argv) {
                  glsl = attempt == 0 ? "#version 330" : "#version 130";
  #endif
                  SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
@@ -532,16 +545,22 @@ index ecacbf5..ec4079c 100644
                  sGl = sWindow != NULL ? SDL_GL_CreateContext(sWindow) : NULL;
                  if (sGl == NULL && sWindow != NULL) {
                      SDL_DestroyWindow(sWindow);
-@@ -903,7 +953,7 @@ int main(int argc, char **argv) {
+@@ -903,12 +954,12 @@ int main(int argc, char **argv) {
                  }
              }
              if (sGl == NULL) {
 -                fprintf(stderr, GAME "-setup: no window: %s%s%s\nThe same setup runs without a window: " GAME "-setup --install <disc image>\n",
-+                fprintf(stderr, GAME "-setup: no window: %s%s%s\nThe same setup runs without a window: " GAME "-setup --install <BT3 disc image> <BT2 disc image>\n",
++                fprintf(stderr, SETUP ": no window: %s%s%s\nThe same setup runs without a window: " SETUP " --install <BT3 disc image> <BT2 disc image>\n",
                          why.c_str(), why.empty() ? "" : "; OpenGL: ", SDL_GetError());
                  return 1;
              }
-@@ -955,7 +1005,7 @@ int main(int argc, char **argv) {
+             if (!wantGl) {
+-                fprintf(stderr, GAME "-setup: %s; the window uses OpenGL\n", why.c_str());
++                fprintf(stderr, SETUP ": %s; the window uses OpenGL\n", why.c_str());
+             }
+             SDL_GL_MakeCurrent(sWindow, sGl);
+             SDL_GL_SetSwapInterval(1);
+@@ -955,7 +1006,7 @@ int main(int argc, char **argv) {
          }
      }
  #endif
@@ -550,7 +569,7 @@ index ecacbf5..ec4079c 100644
          reset_rows();
          for (auto &r : sRows) {
              r.state = SKIPPED;
-@@ -970,6 +1020,9 @@ int main(int argc, char **argv) {
+@@ -970,6 +1021,9 @@ int main(int argc, char **argv) {
      if (getenv("BT3_SETUP_EU_ISO") != NULL) { // (testing, with BT3_SETUP_ISO: the European image too)
          SDL_strlcpy(sIsoEu, getenv("BT3_SETUP_EU_ISO"), sizeof(sIsoEu));
      }
@@ -560,7 +579,7 @@ index ecacbf5..ec4079c 100644
      if (getenv("BT3_SETUP_ISO") != NULL) {
          SDL_strlcpy(sIso, getenv("BT3_SETUP_ISO"), sizeof(sIso));
          if (!sRoot.empty() && file_exists(sIso)) {
-@@ -985,23 +1038,14 @@ int main(int argc, char **argv) {
+@@ -985,23 +1039,14 @@ int main(int argc, char **argv) {
              if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                  sQuit = true;
              } else if (ev.type == SDL_EVENT_DROP_FILE && sPage == PAGE_PICK && ev.drop.data != NULL) {

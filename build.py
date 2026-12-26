@@ -29,6 +29,7 @@ WINDOWS = os.name == "nt"
 TARGET = "win64" if WINDOWS else "clang64"
 EXE = ".exe" if WINDOWS else ""
 NAME = "Ultimate-Budokai-Tenkaichi"
+SETUP = f"Ultimate Budokai Tenkaichi Setup{EXE}"  # engine/port/src/plat_mem.c starts it by this name
 BUILD = """set -e
 export BT3_SKELETON=1
 python3 port/tools/undefined.py > port/build/compile.txt 2>&1 || { tail -5 port/build/compile.txt; exit 1; }
@@ -111,6 +112,9 @@ def unpack(archive, game):
             name = item.filename.split("/", 1)[-1]  # without the archive's top folder
             if not name or item.is_dir():
                 continue
+            if name == f"Tenkaichi3Decomp-setup{EXE}":  # the port's name for it
+                (game / name).unlink(missing_ok=True)
+                name = SETUP
             to = game / name
             to.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -168,7 +172,7 @@ def compiled(source):
 
 
 def add_games(game, bt3, bt2):
-    if run(game / f"Tenkaichi3Decomp-setup{EXE}", "--install", bt3, bt2, cwd=game).returncode:
+    if run(game / SETUP, "--install", bt3, bt2, cwd=game).returncode:
         stop(f"the discs could not be unpacked; see {game / 'install.log'}")
 
 

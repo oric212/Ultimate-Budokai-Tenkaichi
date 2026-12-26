@@ -1400,21 +1400,24 @@ index 3bd690b..6122fbe 100644
  int __unorddf2(uint64_t a, uint64_t b) { return d(a) != d(a) || d(b) != d(b); } /* clang asks for it; gcc does not */
 +uint32_t __floatundisf(uint64_t a) { return u((float)a); } /* clang asks for it too (eft_n.c) */
 diff --git a/port/src/plat_mem.c b/port/src/plat_mem.c
-index 17fd2c7..a883ddc 100644
+index 17fd2c7..c216d97 100644
 --- a/port/src/plat_mem.c
 +++ b/port/src/plat_mem.c
-@@ -380,6 +380,21 @@ static uint8_t *read_file(const char *path, size_t *size) {
+@@ -378,8 +378,23 @@ static uint8_t *read_file(const char *path, size_t *size) {
+ }
+ 
  static void data_fail(const char *what, const char *path) {
-     fprintf(stderr, "bt3: %s%s%s\n     The game's data comes from your own disc image; run the setup (Tenkaichi3Decomp-setup) to unpack it.\n", what,
+-    fprintf(stderr, "bt3: %s%s%s\n     The game's data comes from your own disc image; run the setup (Tenkaichi3Decomp-setup) to unpack it.\n", what,
++    fprintf(stderr, "bt3: %s%s%s\n     The game's data comes from your own disc image; run the setup (Ultimate Budokai Tenkaichi Setup) to unpack it.\n", what,
              path != NULL ? ": " : "", path != NULL ? path : "");
 +#ifdef _WIN32
 +    { /* started before the setup: show that instead of ending without a word (not in the setup's own test) */
 +        char setup[1024], *cut;
-+        long n = (long)GetModuleFileNameA(NULL, setup, sizeof(setup) - 32);
++        long n = (long)GetModuleFileNameA(NULL, setup, sizeof(setup) - 64);
 +        if (n > 0 && getenv("BT3_DEMO") == NULL && getenv("BT3_HIDDEN") == NULL && getenv("BT3_DATA") == NULL && (cut = strrchr(setup, '\\')) != NULL) {
 +            STARTUPINFOA start = {sizeof(start)};
 +            PROCESS_INFORMATION made;
-+            strcpy(cut + 1, "Tenkaichi3Decomp-setup.exe");
++            strcpy(cut + 1, "Ultimate Budokai Tenkaichi Setup.exe");
 +            if (CreateProcessA(setup, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &start, &made)) {
 +                CloseHandle(made.hThread);
 +                CloseHandle(made.hProcess);

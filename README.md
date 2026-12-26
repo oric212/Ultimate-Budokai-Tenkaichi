@@ -38,17 +38,19 @@ images on the setup window, and press **Install**, then **Play**. It takes a min
 **From Budokai Tenkaichi 2**
 
 - **The story:** all 200 chapters, with their cutscenes, fights, and English or Japanese voices
+- **The places of its cutscenes:** BT2's own maps, such as Kame House, Capsule Corp and Frieza's ship
 - **The tower:** Ultimate Battle Z with its own menus. Your best score is saved after every battle you win.
 - **The music:** 36 songs, next to BT3's
 
 **From Budokai Tenkaichi 3**
 
 - **Everything:** its combat, fighters, stages, modes and its own story
-- **Online battles,** also against players who have the plain BT3 port, if both are on the same release. BT2's story and tower
-  are single player.
+- **Online battles,** also against players who have the plain BT3 port in release 0.1.39.6, which this version is built on.
+  BT2's story and tower are single player.
 
 **On PC**
 
+- A setup window that takes both discs, with nothing else to install
 - Widescreen, high resolutions and smooth motion at 60 fps
 - HD texture packs made for BT3 in PCSX2
 - Controller support and almost no loading
@@ -59,7 +61,7 @@ The chapters, opponents, scenes and voices are BT2's. These things work differen
 
 | | In BT2 | In this version |
 | --- | --- | --- |
-| **Fights** | BT2's combat, costumes and stages | BT3's combat and stages, with the BT3 costume that matches each scene |
+| **Fights** | BT2's combat, costumes and stages | BT3's combat and stages, with the BT3 costume that matches each scene. The cutscenes keep BT2's places |
 | **Difficulty** | The game level changes the opponents a lot | It changes them more gently |
 | **Chapters** | Unlocked by playing | All open from the start, in any order |
 | **Between chapters** | You fly over a world map, with towns and a shop | You go straight to the next chapter |
@@ -128,7 +130,7 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
 
 1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
    normal folder, such as Documents or Games (not "Program Files").
-2. **Start `Tenkaichi3Decomp-setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
+2. **Start `Ultimate Budokai Tenkaichi Setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
 3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
 
 **Not available in RecompLauncher:** this project is a mod of another decompilation project, the
@@ -137,7 +139,7 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
 ### Update to a newer version
 
 Close the game and unpack the new version over your folder. Saves, settings and game files stay. If the setup opens or the notes of
-the version say so, start `Tenkaichi3Decomp-setup.exe`, choose your BT2 disc image again and press **Install**.
+the version say so, start `Ultimate Budokai Tenkaichi Setup.exe`, choose your BT2 disc image again and press **Install**.
 
 ### Build it yourself
 
@@ -204,14 +206,17 @@ Please report problems with this version here, not to the BT3 port.
 
 1. **The base** is the BT3 PC port. It runs BT3's own game code on Windows.
 2. **Our changes** teach it to play BT2's chapters: who fights, what happens in each scene, who speaks and when.
-3. **Your discs** supply the models, music, voices and text. The build script puts them in a folder on your computer.
+3. **Your discs** supply the models, music, voices and text. The setup puts them in the game's folder on your computer.
 
-This repository holds only our changes and the script, which is why you need both discs.
+This repository holds only our changes and scripts. The download adds the compiled program, but no game files, which is why you need
+both discs.
 
 ### What is still rough
 
-- An automatic test has won and lost every chapter, but not every fight has been played by hand.
-- Smooth motion has been tried in BT2's eight big voiced scenes, not in every chapter.
+- An automatic test has played version 1.0 through all 200 chapters without a crash. It decides the fights by itself, so some may
+  still be too easy or too hard.
+- Version 1.0 has been tested on one computer only.
+- Smooth motion has been checked closely in BT2's eight big voiced scenes, not in every chapter.
 - The attacks in those scenes are BT3's nearest match, so a few look a little different from BT2's.
 
 What is planned is in the [outline](OUTLINE.md).
@@ -220,9 +225,11 @@ What is planned is in the [outline](OUTLINE.md).
 
 | Path | Contents |
 | --- | --- |
-| `build.py` | The build script. `--program` builds only the program, without discs; `--out <folder>` puts the game elsewhere. |
-| `patches/` | The changes to the BT3 port |
-| `tools/` | Scripts that read BT2's story, menus, characters and songs from your disc |
+| `build.py` | The build script. `--program` builds only the program, without discs; `--release <version>` makes the download for players; `--out <folder>` puts the game elsewhere. |
+| `patches/` | The changes to the BT3 port: its music, BT2's story, and the setup window |
+| `tools/` | Scripts that read BT2's story, menus, characters and songs from your disc. The setup runs them |
+| `release/` | The files that are added to the download |
+| `.github/workflows/` | Builds the download on GitHub for every version tag |
 | [`OUTLINE.md`](OUTLINE.md) | Decisions, how things work, what is left |
 
 The script has a Linux path too, but it has not been tried.
