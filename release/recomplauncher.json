@@ -1,0 +1,38 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "oric212/Ultimate-Budokai-Tenkaichi",
+  "inputs": [
+    {
+      "id": "disc1",
+      "label": "Budokai Tenkaichi 3 (USA)",
+      "role": "disc",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLUS_216.78" }
+    },
+    {
+      "id": "disc2",
+      "label": "Budokai Tenkaichi 2 (USA)",
+      "role": "disc",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLUS_214.41" }
+    }
+  ],
+  "prepare": {
+    "program": ["Tenkaichi3Decomp-setup.exe"],
+    "args": ["--install", "{input:disc1}", "{input:disc2}"],
+    "label": "Both games' files from your discs",
+    "done": ["{install}/gamedata/.installed", "{install}/gamedata/.bt2"]
+  },
+  "start": {
+    "program": ["Tenkaichi3Decomp.exe"],
+    "opens": "game"
+  },
+  "saves": ["{install}/saves"],
+  "folders": {
+    "mods": [{ "path": "{install}/mods" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ]
+}

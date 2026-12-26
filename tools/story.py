@@ -7,6 +7,8 @@ import cast, scripts, stage
 VOICE_EN = 5110  # the English voice of a line = the Japanese one's file number + this
 SCENE_ONLY = 15490, 15492, 15502, 15504, 15506, 15508, 15510, 15837  # characters who only appear in scenes
 EVENTS = 654  # the narrated events, 654 to 663
+OWN_STAGES = *range(2467, 2473), *range(2475, 2486), 2498, 2501, 2502, 2504, 2505  # the places of the scenes
+OWN_STAGE = 59970  # the first of them converted (engine/src/battle/battle_load.c, BT2_OWN_STAGE)
 FIRST, COUNT = 33, 621  # three scene files per story part: the map (not used here), before the fight, after it
 
 
@@ -69,7 +71,7 @@ def main():
                 if kind == "cmd" and command == 13002:
                     lines = options.get("d", [])
                     files.update(v + k for v in lines[5::8] if v >= 0 for k in (0, VOICE_EN))
-    assert max(files | models | stages | set(teams)) < 60000, "file numbers from 160000 on belong to tools/menus.py"
+    assert max(files | models | stages | set(teams)) < OWN_STAGE, "file numbers from 160000 on belong to tools/menus.py"
     out.mkdir(parents=True, exist_ok=True)
     size = sum((out / f"{100000 + n}.bin").write_bytes(file(n)) for n in files)
     for n, mates in teams.items():
@@ -81,6 +83,10 @@ def main():
         old = file(n)
         like = (out.parent.parent / f"pzs3us1/{368 + stage.number(old):05d}.bin").read_bytes()
         (out / f"{100000 + n}.bin").write_bytes(stage.convert(old, like))
+    for i, n in enumerate(OWN_STAGES):
+        old = file(n)
+        like = (out.parent.parent / f"pzs3us1/{368 + stage.number(old):05d}.bin").read_bytes()
+        (out / f"{100000 + OWN_STAGE + i}.bin").write_bytes(stage.convert(old, like))
     for n in stages:
         (out / f"{100000 + n}.bin").write_bytes(spots(file(n)))
     print(f"{len(stages)} stages, {len(models)} scene-only characters, {len(teams)} team lists, {len(files)} files, {size / 1e6:.1f} MB -> {out}")

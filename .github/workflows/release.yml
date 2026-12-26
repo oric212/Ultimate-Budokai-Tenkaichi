@@ -1,0 +1,49 @@
+# Builds the download for players on GitHub's machines, without any disc or game file.
+#   a tag v*                    a draft release with the .zip attached; it is public only once somebody publishes it
+#   the "Run workflow" button   the same .zip, only as a file of the run
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  program:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build.py --target win64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program
+          path: dist/program-win64.zip
+          if-no-files-found: error
+  package:
+    needs: program
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # the draft release
+    env:
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'test' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: program
+          path: dist
+      - run: python build.py --release $env:VERSION --archive dist/program-win64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: download
+          path: dist/Ultimate-Budokai-Tenkaichi-*.zip
+          if-no-files-found: error
+      - if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:VERSION (Get-Item dist/Ultimate-Budokai-Tenkaichi-*.zip).FullName --draft --title $env:VERSION --notes "See the README for how to start."

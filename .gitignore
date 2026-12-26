@@ -9,3 +9,4 @@
 *.AFS
 __pycache__/
 /game/
+/dist/

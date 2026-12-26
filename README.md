@@ -55,7 +55,7 @@ The chapters, opponents, scenes and voices are BT2's. These things work differen
 
 | | In BT2 | In this version |
 | --- | --- | --- |
-| **Fights** | BT2's combat and costumes | BT3's combat, with the BT3 costume that matches each scene |
+| **Fights** | BT2's combat, costumes and stages | BT3's combat and stages, with the BT3 costume that matches each scene |
 | **Difficulty** | The game level changes the opponents a lot | It changes them more gently |
 | **Chapters** | Unlocked by playing | All open from the start, in any order |
 | **Between chapters** | You fly over a world map, with towns and a shop | You go straight to the next chapter |
@@ -115,61 +115,36 @@ scenes and fights, as a Super Saiyan wherever BT2 shows him as one.
 
 ## Installation
 
-There is no ready-made download. One script builds the game for you from your two discs.
+You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc images as `.iso` files:
 
-### What you need
+- *Budokai Tenkaichi 3*, USA (SLUS-21678)
+- *Budokai Tenkaichi 2*, USA (SLUS-21441)
 
-- Windows 10 or 11, 64-bit, with about 10 GB of free space
-- Your own disc images, as `.iso` files:
-  - *Budokai Tenkaichi 2*, USA (SLUS-21441)
-  - *Budokai Tenkaichi 3*, USA (SLUS-21678)
-- Three free programs:
-  - [Git](https://git-scm.com/downloads)
-  - [Python](https://www.python.org/downloads/) 3.9 or newer. In its installer, tick **Add python.exe to PATH**.
-  - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+**The download contains no game files.** They come from your two discs and stay on your computer.
 
-### Build the game
-
-1. **Start Docker Desktop** and wait until it says it is running.
-
-2. **Open PowerShell** in the folder where you want the project, and download it:
-
-   ```powershell
-   git clone https://github.com/oric212/Ultimate-Budokai-Tenkaichi.git
-   ```
-
-3. **Go into its folder:**
-
-   ```powershell
-   cd Ultimate-Budokai-Tenkaichi
-   ```
-
-4. **Run the script.** Replace the two paths with your own, and keep the quotation marks:
-
-   ```powershell
-   python build.py --bt2 "C:\Games\BT2.iso" --bt3 "C:\Games\BT3.iso"
-   ```
-
-   It checks your discs first, then does everything else. The first time takes a while. It is finished when it prints `Done`.
-
-5. **Play.** Open the new `game` folder and start `Tenkaichi3Decomp.exe`.
+1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
+   normal folder, such as Documents or Games (not "Program Files").
+2. **Start `Tenkaichi3Decomp-setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
+3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
 
 ### Update to a newer version
 
-Your saves and settings are kept.
+Close the game and unpack the new version over your folder. Saves, settings and game files stay. If the setup opens or the notes of
+the version say so, start `Tenkaichi3Decomp-setup.exe`, choose your BT2 disc image again and press **Install**.
 
-1. **Close the game** and start Docker Desktop.
+### Build it yourself
 
-2. **Get the changes.** Run this in the project's folder:
+You need [Git](https://git-scm.com/downloads), [Python](https://www.python.org/downloads/) 3.9 or newer, a running
+[Docker Desktop](https://www.docker.com/products/docker-desktop/) and about 10 GB of free space.
 
-   ```powershell
-   git pull
-   ```
+```powershell
+git clone https://github.com/oric212/Ultimate-Budokai-Tenkaichi.git
+cd Ultimate-Budokai-Tenkaichi
+python build.py --bt2 "C:\Games\BT2.iso" --bt3 "C:\Games\BT3.iso"
+```
 
-3. **Run the script again,** with the same command as in step 4 above.
-
-If the script stops and says that a patch does not fit, delete the project's `engine` folder and run it again. This is normal when
-our changes to the port are newer than your copy. The script downloads a fresh one.
+The game is in the new `game` folder. To update, run `git pull` and the last command again. If it says that a patch does not fit,
+delete the `engine` folder first: a fresh one is downloaded.
 
 ## Playing
 
@@ -186,9 +161,9 @@ Press **F1** in the game.
 | Full screen | F11 |
 | Smooth motion at 60 fps or more, off at first | F9, or F1 > Video |
 | Voice language in BT2's scenes | F1 > Audio > BT2 story voices |
-| HD textures | Put the pack's `SLUS-21678` folder into `game\textures`, then turn on **Texture pack** under F1 > Video |
+| HD textures | Put the pack's `SLUS-21678` folder into the `textures` folder, then turn on **Texture pack** under F1 > Video |
 
-Your saves are in `game\saves`. Copy that folder to back them up.
+Your saves are in the `saves` folder. Copy that folder to back them up.
 
 ### Controls
 
@@ -207,13 +182,12 @@ A controller works as soon as it is connected. These are the keyboard's keys, wh
 
 | What you see | What to do |
 | --- | --- |
-| `python` or `git` is not recognized | Install it, then open a new PowerShell window. For Python, tick **Add python.exe to PATH**. |
-| Docker is installed but not running | Start Docker Desktop, wait until it is ready, and run the script again. |
-| The file is not an .iso of the USA release | Only the two USA versions work. Check that `--bt2` and `--bt3` are not swapped. |
-| A patch does not fit | Delete the project's `engine` folder and run the script again. |
-| A file is in use | Close the game and run the script again. |
-| The program did not build | Check your free space and that Docker is running, then try again. The message names a file with the details. |
-| The game closes or misbehaves | [Open an issue](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/issues). Say which chapter or mode it was, and attach `bt3_log.txt` from the `game` folder. |
+| Windows warns about an unknown program | The program is not signed. Choose **More info**, then **Run anyway**. |
+| The setup says it is not the right disc image | Only the two USA versions work, as unchanged `.iso` files. |
+| The setup says a folder is missing | Unpack the whole `.zip` again, not only the programs. |
+| Building it yourself: Docker is not running | Start Docker Desktop, wait until it is ready, and run the script again. |
+| Building it yourself: a patch does not fit | Delete the project's `engine` folder and run the script again. |
+| The game closes or misbehaves | [Open an issue](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/issues). Say which chapter or mode it was, and attach `bt3_log.txt` from the game's folder. |
 
 Please report problems with this version here, not to the BT3 port.
 

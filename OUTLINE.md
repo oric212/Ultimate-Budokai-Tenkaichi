@@ -61,8 +61,8 @@ These are the user's decisions.
 | First version includes | Online play, 60 fps and HD textures |
 | Main menu | BT3's, with one entry each for BT2's story and BT2's tower |
 | Fighters in both games | BT3's version and costumes |
-| Stages in both games | BT3's version |
-| Release | The code is public. There is no ready-made download |
+| Stages in both games | BT3's version in fights, BT2's own in its scenes |
+| Release | A `.zip` with the compiled program and no game files; the setup takes those from both discs |
 
 **The stories**
 
@@ -114,7 +114,7 @@ There are 25 episodes with 200 playable chapters. The world map, the towns, the 
 
 - A BT3 story fight never stands in for a BT2 one, even where both games tell the same moment.
 - When a fighter is beaten, the next one of the team comes in by itself, on both sides.
-- Some chapters go on after a lost fight, as in BT2.
+- Some chapters go on after a lost fight, as in BT2. In chapter 49 nobody can change with a team member.
 - The game level (1 to 3) changes the opponents' computer level, more gently than in BT2.
 
 ### Who stands in a scene
@@ -124,15 +124,18 @@ There are 25 episodes with 200 playable chapters. The world map, the towns, the 
 - Whoever the scene does not place stands on their numbered spot of BT2's stage file.
 - Eight characters exist only in BT2's scenes. `tools/cast.py` puts their files in the order BT3 expects.
 
-### Where BT3's stages differ
+### Where a scene plays
 
-| Stage | Difference |
-| --- | --- |
-| Cell Games arena | 15 units higher |
-| Tournament ring | 12 units higher |
-| Time Chamber | Its open ground is 520 units further forward |
+- On **BT2's own map**, 22 of them, converted by `tools/stage.py` into files 159970 and up. The cameras and places are made for it.
+  On BT3's stage of the same name, Goku met Vegeta inside a rock and Kame House was missing.
+- BT2 has five cities, five kinds of Namek and King Kai's planet, where BT3 has one city, one Namek and no such planet.
+- The fight that follows is a battle of its own, on BT3's stage. The scene fades out before it, as in BT2.
+- The wall at the edge of a stage is not drawn in scenes.
 
-Scenes there move along, characters and camera both. Whoever would stand inside a BT3 hill or a filled-in dip is raised onto it.
+### What a scene can change on a character
+
+Read from BT2's own code: a halo (8009), no shadow (8006), damaged clothes (8008), a turn (8005), a place relative to somebody else
+(8004), and a cry (16002).
 
 ### Pace
 
@@ -342,6 +345,19 @@ The scene's logic is in `bt2_story.c`, the drawing (`Bt2Clash_…`) in `eft_n.c`
 **Tried and dropped at the user's request:** wavy beam edges, thick straight rays from the palms, strands wound around the beam, a blue
 skin over it, a smooth round front, separate light on Goku's upper hand, and Cell crumbling to pieces.
 
+## Smooth motion in scenes
+
+In-between pictures pair each piece of a picture with the same piece of the one before (`gs_draw.c`). Wrong pairs were the cause of
+flickering clothes, shadows and faces:
+
+- Every part, shadow and fade carries a mark of whose it is (`Port_GsMarker`, 0x101 and up). Only parts of the same character pair.
+- A shine layer pairs with a shine layer first, or a face goes dark for one picture.
+- Auras in scenes only move with the camera (`Port_Bt2Stand`), because their depth is given in whole numbers.
+- After a jump to another place or pose, an aura's flames start afresh (`EftAura_Jumped`), or they bend across the picture.
+- Voiced events: every new shot, and every jump of the camera within one, calls `Port_Bt2Cut`, or one picture mixes two shots.
+
+What is left in a frame-by-frame check is camera shake and fast movement, which BT2 has too.
+
 ## Menus and saves
 
 ### BT2's story menu
@@ -401,7 +417,7 @@ Ultimate Battle Z has its own main menu entry and BT2's own menus.
 | Songs | None of BT2's 36 is on the BT3 disc |
 | Scene-only characters | Eight, among them King Kai and Babidi, have no BT3 model. They appear in 17 chapters |
 
-So BT2's songs, its story and these eight characters are added. The voiced events also bring BT2's own stages.
+So BT2's songs, its story, these eight characters and the maps of its scenes are added.
 
 **The least certain matches:** stage 0 (the Wasteland in both games), stage 14 (BT3's Glacier, going by a cut-off file name), and Arale,
 whose data is almost all new.
@@ -410,6 +426,12 @@ whose data is almost all new.
 
 They are in `patches/`, on top of release 0.1.39.6 of Tenkaichi3Decomp (commit 48d66c1). `build.py` fetches that version, applies them
 and builds the game. Our builds count as development builds, so the port never offers to replace them with its own release.
+
+**The download** (`python build.py --release <version>`, into `dist/`): the program, the port's setup window with a second disc
+(`patches/0003-setup.patch`), the converters of `tools/` and a small Python to run them. `gamedata/.bt2` holds a checksum of the
+converters: when they change, the setup makes BT2's part again. `.github/workflows/release.yml` builds the same `.zip` on GitHub and, for
+a tag `v*`, puts it into a draft release. `release/recomplauncher.json` lets RecompLauncher run the setup by itself. The game does not
+update itself: that needs a signing key of our own.
 
 ### `0001-music-distortion.patch`
 
