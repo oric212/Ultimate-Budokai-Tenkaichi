@@ -182,8 +182,7 @@ def make_release(archive, version):
     shutil.rmtree(folder, ignore_errors=True)
     unpack(archive, folder)
     add_converters(folder)
-    for extra in ("README.txt", "recomplauncher.json"):
-        shutil.copyfile(ROOT / "release" / extra, folder / extra)
+    shutil.copyfile(ROOT / "release/README.txt", folder / "README.txt")
     (folder / "licenses").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "LICENSE", folder / "licenses" / "ultimate-budokai-tenkaichi-agpl.txt")
     out = dist / f"{NAME}-v{version.lstrip('v')}-{'Windows' if WINDOWS else 'Linux'}-x64.zip"

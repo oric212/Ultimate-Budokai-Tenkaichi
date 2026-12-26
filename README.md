@@ -228,7 +228,7 @@ What is planned is in the [outline](OUTLINE.md).
 | `build.py` | The build script. `--program` builds only the program, without discs; `--release <version>` makes the download for players; `--out <folder>` puts the game elsewhere. |
 | `patches/` | The changes to the BT3 port: its music, BT2's story, and the setup window |
 | `tools/` | Scripts that read BT2's story, menus, characters and songs from your disc. The setup runs them |
-| `release/` | The files that are added to the download |
+| `release/` | The guide that comes with the download |
 | `.github/workflows/` | Builds the download on GitHub for every version tag |
 | [`OUTLINE.md`](OUTLINE.md) | Decisions, how things work, what is left |
 

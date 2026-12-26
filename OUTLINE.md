@@ -465,7 +465,6 @@ Python that runs them, so players install nothing else.
 | **New versions** | Unpacked over the old folder. `gamedata/.bt2` holds a checksum of the converters: when they change, the setup makes BT2's part again and needs the BT2 disc |
 | **Making a release** | A tag `v*` makes GitHub build the `.zip` into a draft release (`.github/workflows/release.yml`). Install and test that file, then publish it |
 | **Updating by itself** | Off. It needs a signing key of our own |
-| **RecompLauncher** | `release/recomplauncher.json` is still packed, but unused |
 
 **Trap:** the local build keeps compiled pieces of source files that were deleted (`engine/port/build_release`) and links them in. GitHub
 builds from a clean copy, so test its file and not only the local one.
