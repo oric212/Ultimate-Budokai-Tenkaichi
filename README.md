@@ -21,7 +21,10 @@ together: all of BT2's story, its tower and its music, played with BT3's combat.
 It is a mod of [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), the PC version of Budokai Tenkaichi 3 made by [z3xox](https://github.com/z3xox) and contributors. The
 whole game runs on their work, and this project would not be possible without it.
 
-To play, you need your own USA discs of both games as `.iso` files. A setup window does the rest in a minute or two.
+**This repository and its downloads contain no game files:** no disc images, models, textures, music, voices or videos from either
+game. You need your own USA discs of both games as `.iso` files. A setup window reads what it needs from them in a minute or two, and
+all of it stays on your computer.
+
 **[Download the latest version](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases/latest)** or read
 [how to install it](#installation).
 
@@ -63,8 +66,7 @@ BT2's story and tower are single player.
 - *Budokai Tenkaichi 3*, USA (SLUS-21678), as an `.iso` file
 - *Budokai Tenkaichi 2*, USA (SLUS-21441), as an `.iso` file
 
-The download contains no game files. They come from your own discs and stay on your computer. Tenkaichi3Decomp is included, with our
-changes, so you do not need to get it separately.
+Neither game is included in the download. Tenkaichi3Decomp is, with our changes, so you do not need to get it separately.
 
 ### Steps
 
@@ -199,7 +201,8 @@ Please report problems here and not to Tenkaichi3Decomp, whose developers are no
 
 Tenkaichi3Decomp runs BT3's own game code on Windows. Our patches teach it to play BT2's chapters: who fights, what happens in each
 scene, who speaks and when. The setup then reads the models, music, voices and text from the player's discs. This repository holds
-only our changes and scripts.
+only our changes and scripts, and the pictures on this page. Please keep it free of game files: do not attach anything taken from a
+disc to an issue or a pull request.
 
 | Path | Contents |
 | --- | --- |
