@@ -19,6 +19,10 @@ Budokai Tenkaichi 3 has the best fighting of the series. Budokai Tenkaichi 2 has
 together: you play BT2's story and its tower with BT3's combat, in one program that runs directly on Windows, without an
 emulator.
 
+**Setup is easy:** [download the `.zip`](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases/latest), drop your two disc
+images on the setup window, and press **Install**, then **Play**. It takes a minute or two, and there is nothing else to install.
+[Step by step](#installation)
+
 > **This repository contains no game files.** You need your own copies of both PS2 games, **USA versions**, as `.iso` disc images.
 
 <p align="center">
@@ -126,6 +130,9 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
    normal folder, such as Documents or Games (not "Program Files").
 2. **Start `Tenkaichi3Decomp-setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
 3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
+
+**Not available in RecompLauncher:** this project is a mod of another decompilation project, the
+[BT3 PC port](https://github.com/z3xox/Tenkaichi3Decomp), so it is not listed there. Download it from the Releases page above.
 
 ### Update to a newer version
 
