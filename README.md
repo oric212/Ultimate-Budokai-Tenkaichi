@@ -126,6 +126,9 @@ You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc 
 - *Budokai Tenkaichi 3*, USA (SLUS-21678)
 - *Budokai Tenkaichi 2*, USA (SLUS-21441)
 
+The game runs on [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), the BT3 decompilation for PC. **It is already in the download,** with our
+changes, as `Tenkaichi3Decomp.exe`. You do not need to get it separately, and the plain version does not have BT2's story.
+
 **The download contains no game files.** They come from your two discs and stay on your computer.
 
 1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
