@@ -8,26 +8,22 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
-  <a href="#what-we-changed-in-bt2s-story">Changes to BT2's story</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#playing">Playing</a> ·
+  <a href="#what-is-different-from-bt2">Different from BT2</a> ·
   <a href="#problems-and-fixes">Problems and fixes</a> ·
-  <a href="#about-the-project">About the project</a>
+  <a href="#credits">Credits</a>
 </p>
 
-Budokai Tenkaichi 3 has the best fighting of the series. Budokai Tenkaichi 2 has the longest story. This fan project puts them
-together: you play BT2's story and its tower with BT3's combat, in one program that runs directly on Windows, without an
-emulator.
+Budokai Tenkaichi 3 has the best fighting of the series, and Budokai Tenkaichi 2 has the longest story. This fan project brings them
+together: all of BT2's story, its tower and its music, played with BT3's combat. It runs directly on Windows, without an emulator.
 
-> **This is a mod of [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), and it would not be possible without it.** [z3xox](https://github.com/z3xox) and
-> contributors decompiled Budokai Tenkaichi 3 and brought it to PC. The whole game runs on their work. We add BT2's story, tower and
-> music. [Full credits](#credits)
+It is a mod of [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), the PC version of Budokai Tenkaichi 3 made by [z3xox](https://github.com/z3xox) and contributors. The
+whole game runs on their work, and this project would not be possible without it.
 
-**Setup is easy:** [download the `.zip`](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases/latest), drop your two disc
-images on the setup window, and press **Install**, then **Play**. It takes a minute or two, and there is nothing else to install.
-[Step by step](#installation)
-
-> **This repository contains no game files.** You need your own copies of both PS2 games, **USA versions**, as `.iso` disc images.
+To play, you need your own USA discs of both games as `.iso` files. A setup window does the rest in a minute or two.
+**[Download the latest version](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases/latest)** or read
+[how to install it](#installation).
 
 <p align="center">
   <img src="assets/screenshots/piccolo-raditz.jpg" width="49%" alt="Piccolo faces Raditz in a BT2 cutscene">
@@ -41,35 +37,93 @@ images on the setup window, and press **Install**, then **Play**. It takes a min
 
 **From Budokai Tenkaichi 2**
 
-- **The story:** all 200 chapters, with their cutscenes, fights, and English or Japanese voices
-- **The places of its cutscenes:** BT2's own maps, such as Kame House, Capsule Corp and Frieza's ship
-- **The tower:** Ultimate Battle Z with its own menus. Your best score is saved after every battle you win.
+- **The whole story:** 200 chapters with their cutscenes and fights, in English or Japanese
+- **The places of its cutscenes,** such as Kame House, Capsule Corp and Frieza's ship
+- **The tower,** Ultimate Battle Z, with its own menus and high scores
 - **The music:** 36 songs, next to BT3's
 
 **From Budokai Tenkaichi 3**
 
-- **Everything:** its combat, fighters, stages, modes and its own story
-- **Online battles,** also against players who have the plain BT3 port in release 0.1.39.6, which this version is built on.
-  BT2's story and tower are single player.
+- **The complete game:** its combat, fighters, stages, modes and its own story
 
-**On PC**
+**From Tenkaichi3Decomp**
 
-Most of this comes from Tenkaichi3Decomp, as does online play.
-
-- Its setup window, extended to take both discs, with nothing else to install
-- Widescreen, high resolutions and smooth motion at 60 fps
+- Widescreen, high resolutions and smooth motion at 60 fps or more
+- Online battles, also against players who have Tenkaichi3Decomp 0.1.39.6, the release this version is built on
 - HD texture packs made for BT3 in PCSX2
-- Controller support and almost no loading
+- Controller support and mods
 
-## What we changed in BT2's story
+BT2's story and tower are single player.
+
+## Installation
+
+### What you need
+
+- Windows 10 or 11 (64-bit) and about 5 GB of free space
+- *Budokai Tenkaichi 3*, USA (SLUS-21678), as an `.iso` file
+- *Budokai Tenkaichi 2*, USA (SLUS-21441), as an `.iso` file
+
+The download contains no game files. They come from your own discs and stay on your computer. Tenkaichi3Decomp is included, with our
+changes, so you do not need to get it separately.
+
+### Steps
+
+1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
+   normal folder, such as Documents or Games (not "Program Files").
+2. **Start `Ultimate-Budokai-Tenkaichi-Setup.exe`,** drop both disc images on its window and press **Install**.
+3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
+
+Windows may warn about an unknown program, because this one is not signed. Choose **More info**, then **Run anyway**.
+
+### Updating
+
+Close the game and unpack the new version over your folder. Your saves, settings and game files stay. If the setup opens or the
+release notes ask for it, start the setup, choose your BT2 disc image again and press **Install**.
+
+This version is not available in RecompLauncher, because it is a mod of another decompilation project. New versions appear on the
+Releases page.
+
+## Playing
+
+BT2's story and tower have their own entries in the main menu, next to BT3's modes. In BT2's story, every episode and chapter is open
+from the start. Cleared chapters and money are saved after each win.
+
+### Settings
+
+Press **F1** in the game.
+
+| Setting | Where |
+| --- | --- |
+| Resolution and widescreen | F1 > Video |
+| Full screen | F11 |
+| Smooth motion, off at first | F9, or F1 > Video |
+| Voice language in BT2's scenes | F1 > Audio > BT2 story voices |
+| HD textures | Put the pack's `SLUS-21678` folder into the `textures` folder, then turn on **Texture pack** under F1 > Video |
+
+Your saves are in the `saves` folder. Copy it to back them up.
+
+### Controls
+
+A controller works as soon as it is connected. These are the keyboard's keys, which you can change under **F1 > Controls**:
+
+| Button | Key | | Button | Key |
+| --- | --- | --- | --- | --- |
+| D-pad | Arrow keys | | L1 | U |
+| Left stick | W A S D | | R1 | O |
+| Cross | K | | L2 | 7 |
+| Circle | L | | R2 | 9 |
+| Square | J | | Start | Enter |
+| Triangle | I | | Select | Right Shift |
+
+## What is different from BT2
 
 The chapters, opponents, scenes and voices are BT2's. These things work differently:
 
 | | In BT2 | In this version |
 | --- | --- | --- |
-| **Fights** | BT2's combat, costumes and stages | BT3's combat and stages, with the BT3 costume that matches each scene. The cutscenes keep BT2's places |
+| **Fights** | BT2's combat, costumes and stages | BT3's combat, costumes and stages. Each costume matches the scene |
 | **Difficulty** | The game level changes the opponents a lot | It changes them more gently |
-| **Chapters** | Unlocked by playing | All open from the start, in any order |
+| **Chapters** | Unlocked by playing | All open, in any order |
 | **Between chapters** | You fly over a world map, with towns and a shop | You go straight to the next chapter |
 | **Rewards** | Money, items and Dragon Balls | Money only, at most 9999 a chapter |
 | **Cutscenes** | Every line waits for a button | They play by themselves, and a button still skips |
@@ -79,10 +133,8 @@ Two parts of the story were changed further.
 
 ### Gohan vs Cell
 
-We remade the final beam struggle to be closer to the anime. Cell fires BT3's Solar Kamehameha, Goku and Gohan the Father-Son
-Kamehameha, and the beams meet in a dome of light under a darkened sky. Goku and Gohan's beam has rough blue and white edges,
-as if painted by hand, and small bolts of lightning flicker over Cell. The flares at their hands, the soft blur and the dust
-follow BT2's look, and in the end Cell melts away into blue light. The shots, animations and voices are still BT2's.
+We remade the final beam struggle to be closer to the anime. Cell fires BT3's Solar Kamehameha, Goku and Gohan answer with the
+Father-Son Kamehameha, and the beams meet in a dome of light under a darkened sky. The shots, animations and voices are still BT2's.
 
 <table>
   <tr><th>Budokai Tenkaichi 2</th><th>This version</th></tr>
@@ -114,7 +166,7 @@ follow BT2's look, and in the end Cell melts away into blue light. The shots, an
 
 ### The Story of Trunks
 
-BT2 has no Future Gohan, so the grown-up Gohan of the Buu story plays his part. BT3 has him, so here he is in the episode's
+BT2 has no Future Gohan, so the grown-up Gohan of the Buu story plays his part. BT3 has him, so here he appears in the episode's
 scenes and fights, as a Super Saiyan wherever BT2 shows him as one.
 
 <table>
@@ -125,30 +177,38 @@ scenes and fights, as a Super Saiyan wherever BT2 shows him as one.
   </tr>
 </table>
 
-## Installation
+## Problems and fixes
 
-You need Windows 10 or 11 (64-bit), about 5 GB of free space, and your own disc images as `.iso` files:
+| What you see | What to do |
+| --- | --- |
+| The setup says it is not the right disc image | Only the two USA versions work, as unchanged `.iso` files. |
+| The setup says a folder is missing | Unpack the whole `.zip` again, not only the programs. |
+| The game closes or misbehaves | [Open an issue](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/issues). Say which chapter or mode it was, and attach `bt3_log.txt` from the game's folder. |
 
-- *Budokai Tenkaichi 3*, USA (SLUS-21678)
-- *Budokai Tenkaichi 2*, USA (SLUS-21441)
+Please report problems here and not to Tenkaichi3Decomp, whose developers are not involved in this mod.
 
-The game runs on [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp), the BT3 decompilation for PC. **It is already in the download,** with our
-changes, as `Tenkaichi3Decomp.exe`. You do not need to get it separately, and the plain version does not have BT2's story.
+**What is still rough**
 
-**The download contains no game files.** They come from your two discs and stay on your computer.
+- An automatic test has played all 200 chapters without a crash, but it decides the fights by itself. Some may still be too easy or
+  too hard.
+- Version 1.0 has been tested on one computer only.
+- Smooth motion has been checked closely in BT2's eight big voiced scenes, not in every chapter.
+- The attacks in those scenes are BT3's nearest match, so a few look a little different from BT2's.
 
-1. **Download** the newest `.zip` from [Releases](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/releases) and unpack it to a
-   normal folder, such as Documents or Games (not "Program Files").
-2. **Start `Ultimate-Budokai-Tenkaichi-Setup.exe`,** drop both disc images on its window and press **Install**. It takes a minute or two.
-3. **Press Play.** From then on, start `Tenkaichi3Decomp.exe`.
+## For developers
 
-**Not available in RecompLauncher:** this project is a mod of another decompilation project, the
-[BT3 PC port](https://github.com/z3xox/Tenkaichi3Decomp), so it is not listed there. Download it from the Releases page above.
+Tenkaichi3Decomp runs BT3's own game code on Windows. Our patches teach it to play BT2's chapters: who fights, what happens in each
+scene, who speaks and when. The setup then reads the models, music, voices and text from the player's discs. This repository holds
+only our changes and scripts.
 
-### Update to a newer version
-
-Close the game and unpack the new version over your folder. Saves, settings and game files stay. If the setup opens or the notes of
-the version say so, start `Ultimate-Budokai-Tenkaichi-Setup.exe`, choose your BT2 disc image again and press **Install**.
+| Path | Contents |
+| --- | --- |
+| `patches/` | Our changes to Tenkaichi3Decomp: its music, BT2's story, and the setup window |
+| `tools/` | Scripts that read BT2's story, menus, characters and songs from the disc. The setup runs them |
+| `build.py` | The build script. `--program` builds only the program, without discs; `--release <version>` makes the download; `--out <folder>` puts the game elsewhere |
+| `release/` | The guide that comes with the download |
+| `.github/workflows/` | Builds the download on GitHub for every version tag |
+| [`OUTLINE.md`](OUTLINE.md) | Decisions, how things work, and what is planned |
 
 ### Build it yourself
 
@@ -161,110 +221,30 @@ cd Ultimate-Budokai-Tenkaichi
 python build.py --bt2 "C:\Games\BT2.iso" --bt3 "C:\Games\BT3.iso"
 ```
 
-The game is in the new `game` folder. To update, run `git pull` and the last command again. If it says that a patch does not fit,
-delete the `engine` folder first: a fresh one is downloaded.
+The game is in the new `game` folder. To update, run `git pull` and the last command again. If a patch does not fit, delete the
+`engine` folder and run it once more. The script has a Linux path too, but it has not been tried.
 
-## Playing
+## Credits
 
-BT2's story and tower have their own entries in the main menu, next to BT3's modes. In BT2's story, pick any episode and
-chapter. Cleared chapters and money are saved after each win.
+**Budokai Tenkaichi 3 on PC**
 
-### Settings
+- **[BT3-Decompiled](https://github.com/z3xox/BT3-Decompiled)** by [z3xox](https://github.com/z3xox) turned BT3 back into readable code.
+- **[Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp)** by [z3xox](https://github.com/z3xox) and
+  [contributors](https://github.com/z3xox/Tenkaichi3Decomp/graphs/contributors) is the PC port built on it. The program, its
+  graphics, sound, controls, online play and setup window are their work.
 
-Press **F1** in the game.
-
-| Setting | Where |
-| --- | --- |
-| Resolution and widescreen | F1 > Video |
-| Full screen | F11 |
-| Smooth motion at 60 fps or more, off at first | F9, or F1 > Video |
-| Voice language in BT2's scenes | F1 > Audio > BT2 story voices |
-| HD textures | Put the pack's `SLUS-21678` folder into the `textures` folder, then turn on **Texture pack** under F1 > Video |
-
-Your saves are in the `saves` folder. Copy that folder to back them up.
-
-### Controls
-
-A controller works as soon as it is connected. These are the keyboard's keys, which you can change under **F1 > Controls**:
-
-| Button | Key | | Button | Key |
-| --- | --- | --- | --- | --- |
-| D-pad | Arrow keys | | L1 | U |
-| Left stick | W A S D | | R1 | O |
-| Cross | K | | L2 | 7 |
-| Circle | L | | R2 | 9 |
-| Square | J | | Start | Enter |
-| Triangle | I | | Select | Right Shift |
-
-## Problems and fixes
-
-| What you see | What to do |
-| --- | --- |
-| Windows warns about an unknown program | The program is not signed. Choose **More info**, then **Run anyway**. |
-| The setup says it is not the right disc image | Only the two USA versions work, as unchanged `.iso` files. |
-| The setup says a folder is missing | Unpack the whole `.zip` again, not only the programs. |
-| Building it yourself: Docker is not running | Start Docker Desktop, wait until it is ready, and run the script again. |
-| Building it yourself: a patch does not fit | Delete the project's `engine` folder and run the script again. |
-| The game closes or misbehaves | [Open an issue](https://github.com/oric212/Ultimate-Budokai-Tenkaichi/issues). Say which chapter or mode it was, and attach `bt3_log.txt` from the game's folder. |
-
-Please report problems with this version here, not to the BT3 port.
-
-## About the project
-
-### How it works
-
-1. **The base** is [Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp). It runs BT3's own game code on Windows.
-2. **Our changes** teach it to play BT2's chapters: who fights, what happens in each scene, who speaks and when.
-3. **Your discs** supply the models, music, voices and text. The setup puts them in the game's folder on your computer.
-
-This repository holds only our changes and scripts. The download adds the compiled program, but no game files, which is why you need
-both discs.
-
-### What is still rough
-
-- An automatic test has played version 1.0 through all 200 chapters without a crash. It decides the fights by itself, so some may
-  still be too easy or too hard.
-- Version 1.0 has been tested on one computer only.
-- Smooth motion has been checked closely in BT2's eight big voiced scenes, not in every chapter.
-- The attacks in those scenes are BT3's nearest match, so a few look a little different from BT2's.
-
-What is planned is in the [outline](OUTLINE.md).
-
-### For developers
-
-| Path | Contents |
-| --- | --- |
-| `build.py` | The build script. `--program` builds only the program, without discs; `--release <version>` makes the download for players; `--out <folder>` puts the game elsewhere. |
-| `patches/` | The changes to the BT3 port: its music, BT2's story, and the setup window |
-| `tools/` | Scripts that read BT2's story, menus, characters and songs from your disc. The setup runs them |
-| `release/` | The guide that comes with the download |
-| `.github/workflows/` | Builds the download on GitHub for every version tag |
-| [`OUTLINE.md`](OUTLINE.md) | Decisions, how things work, what is left |
-
-The script has a Linux path too, but it has not been tried.
-
-### Credits
-
-**The foundation: Budokai Tenkaichi 3 on PC**
-
-- **[BT3-Decompiled](https://github.com/z3xox/BT3-Decompiled)** by [z3xox](https://github.com/z3xox): the decompilation that turned BT3 back into readable code.
-- **[Tenkaichi3Decomp](https://github.com/z3xox/Tenkaichi3Decomp)** by [z3xox](https://github.com/z3xox) and [contributors](https://github.com/z3xox/Tenkaichi3Decomp/graphs/contributors): the PC port built on it. The
-  program, its graphics, sound, controls, widescreen, smooth motion, texture packs, mods, online play and setup window are their
-  work. Our version is a changed copy of release 0.1.39.6.
-
-Without them this project would not exist. If you enjoy it, please visit their project too. They are not involved in this mod, so
-please report its problems here and not to them.
+This project would not exist without them. If you enjoy it, please visit theirs too.
 
 **Budokai Tenkaichi 2**
 
 - **[BT2-Recomp](https://github.com/oric212/BT2-Recomp)** by oric212 is our own PC version of BT2, where this project started. It
   showed us how BT2's story, scenes and menus work, and we still compare this version against it.
 
-### Licence
+## Licence
 
-The code here is under the GNU Affero General Public License v3.0, like Tenkaichi3Decomp's own code; see [LICENSE](LICENSE). Its
-licences and notices, also for the libraries it uses, are in the download's `licenses` folder. The
-licence does not cover the games or anything read from your discs.
+The code here is under the GNU Affero General Public License v3.0, like Tenkaichi3Decomp's own code; see [LICENSE](LICENSE). The
+licences of everything the program uses are in the download's `licenses` folder. They do not cover the games or anything read from
+your discs.
 
 This is an unofficial project, not affiliated with or endorsed by Spike or Bandai Namco.
 *Dragon Ball Z: Budokai Tenkaichi 2* and *3* © Spike / Bandai Namco.
