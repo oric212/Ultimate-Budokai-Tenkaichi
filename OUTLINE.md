@@ -473,7 +473,7 @@ builds from a clean copy, so test its file and not only the local one.
 
 ### What was tested in 1.0
 
-On the published `.zip`, on one computer:
+On GitHub's build of 1.0, on one computer:
 
 | What | Result |
 | --- | --- |
@@ -482,8 +482,13 @@ On the published `.zip`, on one computer:
 | BT3's versus | Full fights from its menus, won and lost |
 | BT3's Dragon History | The first battle, lost. A won one is not tested |
 
+The file was then rebuilt with the setup's new name. On that one: the setup, 13 chapters with all eight events, and both BT3 fights.
+
 Checked only on a local build of the same source: lost chapters, starting from the story menu, the tower, and the eight voiced events
 at full length.
+
+**Trap:** a copy of the game takes up to 1.5 GB of graphics memory. With too many at once the card runs full, and they crash in SDL or the
+graphics driver.
 
 ### Switches
 
